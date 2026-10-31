@@ -310,7 +310,8 @@ Watching real usage of the freeze cap before considering rollover.
 None
 
 ## Open questions
-- Should an unused monthly freeze roll over to the next month?
+- ITEM-001: Should an unused monthly freeze roll over to the next month?
+  Status: Open; revisit once usage data is in.
 
 ## Recently completed
 - Daily habit logging and streak counting shipped and in daily use.

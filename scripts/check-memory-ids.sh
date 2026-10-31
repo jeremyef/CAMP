@@ -17,14 +17,22 @@
 #             the latest entry's Next steps must use it too
 #   ITEM-NNN  an ID in the previous entry's Next steps is still in the latest
 #             entry's Next steps, open in CONTEXT.md, or recorded as closed
+#   ITEM-NNN  in CONTEXT.md and the latest entry, a status starts with a state
+#             word: Open, In progress, Waiting on <what>, Blocked on <what>;
+#             every Active blockers item is Blocked, a Blocked item is in
+#             Active blockers and never under Open questions, and an ID in
+#             both CONTEXT.md and the latest Next steps has the same state
+#             word in both
 #
 # The script reads each ID only from where the schemas say it is defined (see
 # the comments on each check). Anything else that mentions an ID is a
 # reference and is ignored, so an Index line, an archive-pointer line, or a
 # title that names another entry is never mistaken for a second definition.
 # Closed entries in SESSIONS.md are validated against a strict whitelist
-# (the forms memory/SESSIONS-SCHEMA.md lists), and items in CONTEXT.md must be written
-# exactly "- ITEM-NNN: text". Warnings (::warning::) never change the exit code.
+# (the forms memory/SESSIONS-SCHEMA.md lists), and each item in CONTEXT.md must
+# start as a canonical bullet ("- ITEM-NNN:", a dash, one space, the ID, a
+# colon); the full form is "- ITEM-NNN: <definition> Status: <status>".
+# Warnings (::warning::) never change the exit code.
 #
 # Known limits (deliberate, not oversights):
 #   - IDs are compared as text. DEC-001 and DEC-0001 count as different IDs.
@@ -45,6 +53,8 @@
 #     collapsing runs of spaces. The check cannot tell whether a status still
 #     fits its definition, or whether a definition was narrowed in the same
 #     session it was first written.
+#   - Staleness (a state word unchanged for 3 sessions) is not checked here:
+#     it is a question wrap-up asks the user, not a failure.
 set -euo pipefail
 shopt -s nullglob
 
@@ -191,10 +201,11 @@ context_items() {
 # CONTEXT.md (items under "## Active blockers" / "## Open questions") or S for
 # a SESSIONS file (items in each entry's Next steps field, as bullets or
 # inline after "Next steps:"). Output, tab-separated:
-#   KIND file line entry id form definition
+#   KIND file line entry id form definition status section
 # entry is the entry's position in the file (1 = first; 0 for CONTEXT.md),
-# form is NEW when the text holds " Status: " and OLD otherwise, and
-# definition is the text before the first " Status: " (whitespace collapsed).
+# form is NEW when the text holds " Status: " and OLD otherwise, definition is
+# the text before the first " Status: " and status the text after it
+# (whitespace collapsed), and section is blockers, questions or next.
 item_lines() {
   awk -v kind="$1" -v id="$ITEM_ID" '
     function flush(   t, d, form, p) {
@@ -204,17 +215,24 @@ item_lines() {
       match(t, id); iid = substr(t, RSTART, RLENGTH)
       d = substr(t, RSTART + RLENGTH); sub(/^: */, "", d)
       p = index(d, " Status: ")
-      if (p == 0 && d ~ /^Status: /) p = 1
-      if (p > 0) { form = "NEW"; d = substr(d, 1, p - 1) } else form = "OLD"
+      if (p == 0 && d ~ /^Status: /) p = 0.5
+      st = ""
+      if (p > 0) {
+        form = "NEW"
+        if (p == 0.5) { st = substr(d, 9); d = "" } else { st = substr(d, p + 9); d = substr(d, 1, p - 1) }
+      } else form = "OLD"
       sub(/ $/, "", d)
-      printf "%s\t%s\t%d\t%d\t%s\t%s\t%s\n", kind, FILENAME, curline, entry, iid, form, d
+      printf "%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\n", kind, FILENAME, curline, entry, iid, form, d, st, sec
     }
     function start(s, n) { flush(); cur = s; curline = n }
     { sub(/\r$/, "") }
-    kind == "C" && /^## / { flush(); insec = ($0 ~ /^## Active blockers/ || $0 ~ /^## Open questions/); next }
+    kind == "C" && /^## / {
+      flush(); insec = ($0 ~ /^## Active blockers/ || $0 ~ /^## Open questions/)
+      sec = ($0 ~ /^## Active blockers/) ? "blockers" : "questions"; next
+    }
     kind == "S" && /^## SESS-/ { flush(); entry++; insec = 0; next }
     kind == "S" && /^Next steps:/ {
-      flush(); insec = 1
+      flush(); insec = 1; sec = "next"
       rest = $0; sub(/^Next steps:[ \t]*/, "", rest)
       if (rest ~ ("^" id ":")) start(rest, FNR)
       next
@@ -257,7 +275,7 @@ if [ -f "$context" ]; then
   items_out=$(context_items "$context")
   while IFS=$'\t' read -r tag lineno text; do
     [ "$tag" = BAD ] || continue
-    echo "::error file=$context,line=$lineno::Not a canonical item bullet: \"$text\". Items under Active blockers / Open questions must be written exactly as \"- ITEM-NNN: text\" (a dash, one space, the ID, a colon)."
+    echo "::error file=$context,line=$lineno::Not a canonical item bullet: \"$text\". Items under Active blockers / Open questions must start \"- ITEM-NNN:\" (a dash, one space, the ID, a colon), in the form \"- ITEM-NNN: <definition> Status: <status>\"."
     fail=1
   done <<<"$items_out"
   open_list=$(printf '%s\n' "$items_out" | grep -E "^$ITEM_ID\$" || true)
@@ -304,7 +322,7 @@ in_scope=$(printf '%s\n' "$records" | awk -F'\t' -v f="$dir/SESSIONS.md" -v n="$
 
 # Once the item line form is in use, CONTEXT.md and the latest entry use only it.
 if printf '%s\n' "$records" | awk -F'\t' '$6 == "NEW" { found = 1 } END { exit !found }'; then
-  while IFS=$'\t' read -r kind file lineno entry id form def; do
+  while IFS=$'\t' read -r kind file lineno entry id form def status section; do
     [ "$form" = OLD ] || continue
     echo "::error file=$file,line=$lineno::$id is not in the item line form \"- ITEM-NNN: <definition> Status: <status>\". This project already uses that form, so every item in CONTEXT.md and in the latest entry's Next steps must too."
     fail=1
@@ -312,6 +330,47 @@ if printf '%s\n' "$records" | awk -F'\t' '$6 == "NEW" { found = 1 } END { exit !
 elif printf '%s\n' "$in_scope" | grep -q .; then
   echo "::warning::Items are still in the older \"- ITEM-NNN: text\" form. The next wrap-up rewrites them as \"- ITEM-NNN: <definition> Status: <status>\"."
 fi
+
+# State words, in CONTEXT.md and the latest entry only (older statuses are
+# history). Blocked and Active blockers must match.
+blocked_ids=$(printf '%s\n' "$in_scope" | awk -F'\t' '$1 == "C" && $9 == "blockers" { print $5 }' | sort -u)
+while IFS=$'\t' read -r kind file lineno entry id form def status section; do
+  [ "$form" = NEW ] || continue
+  state_ok=0
+  if [[ "$status" =~ ^(Open|In\ progress)($|\.|\;) ]]; then state_ok=1
+  elif [[ "$status" =~ ^(Waiting|Blocked)\ on\ [^\ .\;] ]]; then state_ok=1
+  fi
+  if [ "$state_ok" -eq 0 ]; then
+    echo "::error file=$file,line=$lineno::$id has status \"$status\". A status starts with one of: Open | In progress | Waiting on <what> | Blocked on <what> (sentence case), then an optional \"; <note>\". Waiting and Blocked must name what they are on."
+    fail=1
+    continue
+  fi
+  if [ "$section" = blockers ] && [[ "$status" != Blocked\ on\ * ]]; then
+    echo "::error file=$file,line=$lineno::$id is in Active blockers but its status is not \"Blocked on <what>\". Every item in Active blockers is Blocked; an item that is not blocked moves to Open questions or Next steps."
+    fail=1
+  elif [ "$section" != blockers ] && [[ "$status" == Blocked\ on\ * ]] && ! grep -qx -- "$id" <<<"$blocked_ids"; then
+    echo "::error file=$file,line=$lineno::$id is Blocked but is not in CONTEXT.md's Active blockers. A Blocked item lives in Active blockers."
+    fail=1
+  elif [ "$section" = questions ] && [[ "$status" == Blocked\ on\ * ]]; then
+    echo "::error file=$file,line=$lineno::$id is Blocked but listed under Open questions. A Blocked item lives in Active blockers."
+    fail=1
+  fi
+done <<<"$in_scope"
+
+# An ID in both CONTEXT.md and the latest Next steps has one state word.
+mismatch=$(printf '%s\n' "$in_scope" | awk -F'\t' '
+  $6 != "NEW" { next }
+  { st = $8; w = ""
+    if (st ~ /^Open/) w = "Open"; else if (st ~ /^In progress/) w = "In progress"
+    else if (st ~ /^Waiting on /) w = "Waiting"; else if (st ~ /^Blocked on /) w = "Blocked"
+    if (w == "") next
+    if ($1 == "C") { c[$5] = w; cw[$5] = $2 ":" $3 } else { n[$5] = w; nw[$5] = $2 ":" $3 } }
+  END { for (id in c) if ((id in n) && c[id] != n[id]) print id "\t" c[id] "\t" cw[id] "\t" n[id] "\t" nw[id] }')
+while IFS=$'\t' read -r id cst cwhere nst nwhere; do
+  [ -n "$id" ] || continue
+  echo "::error::$id is $cst in CONTEXT.md ($cwhere) but $nst in the latest Next steps ($nwhere). An item has one state at a time; write the same state word in both."
+  fail=1
+done <<<"$mismatch"
 
 # Nothing in the previous entry's Next steps disappears without a closure.
 if [ "$latest" -ge 2 ]; then

@@ -219,10 +219,11 @@ over. Repeat every line of the most recent prior entry's Next steps,
 whichever skill wrote it, then add this revision's own steps:
 - An `ITEM-NNN` line is copied word for word: same ID, same definition,
   same status. Never reword it, even when the new scope makes it read
-  out of date. `wrap-up`'s staleness check, the memory ID check and any
-  tool reading open items match by ID and definition, so a reworded
-  line can narrow what an item covers while every check still sees it
-  as unchanged, and the work that was cut stops being tracked.
+  out of date. The memory ID check and any tool reading open items
+  match an item by its ID and definition, and the staleness check by
+  its ID and state word, so a reworded line can narrow what an item
+  covers while every check still sees it as unchanged, and the work
+  that was cut stops being tracked.
 - `brief` never drops or closes an item, even one this revision seems to
   settle. Closing is `wrap-up`'s job, in its Closed field.
 - If this revision affects an open item (its definition no longer fits
@@ -276,7 +277,7 @@ git-detection rule; skip entirely if not):
   PATCH: commit only, no tag.
 - Never runs git push.
 
-## Open Questions handoff
+## Open questions handoff
 Before closing, review the elicitation conversation for any items
 that were flagged as uncertain, undecided, or "to be determined"
 during Step 2 — things the user acknowledged but couldn't answer yet.
@@ -285,7 +286,7 @@ decided), but they should not be silently dropped either.
 
 Collect them and surface them to the user:
 "The following items came up as unresolved during the brief — consider
-raising them as Open Questions in your first session's CONTEXT.md via
+raising them as Open questions in your first session's CONTEXT.md via
 `wrap-up`:
 - <item 1>
 - <item 2>"

@@ -135,7 +135,7 @@ Files touched:
 
 Next steps:
 - ITEM-014: Review the wrap-up skill for the Next-steps staleness check.
-  Status: half done; the Open questions check is reviewed.
+  Status: In progress; the Open questions check is reviewed.
 - Save DECISIONS-SCHEMA.md as an artifact.
 
 ### Nothing to report on optional fields
@@ -181,19 +181,16 @@ and neither substitutes for the other.)
 
 This value is only realized if something actually reads the trail back
 — on its own, an unread historical field has no effect. `wrap-up`
-should treat this the same way it already treats stale Open Questions
-in CONTEXT.md: if the last several SESSIONS.md entries show the same
-unresolved item recurring in "Next steps" without being acted on or
-formally deferred, flag this to the user directly rather than silently
-appending another repeat of it.
+should treat this the same way it treats stale Open questions in
+CONTEXT.md: when an `ITEM-NNN` in Next steps is stale, as defined in
+memory/CONTEXT-SCHEMA.md's "Staleness" (under "Item line"), flag it to
+the user directly rather than silently appending another repeat of it.
 
-Phase-boundary reset: the 3-session staleness count resets when a
-MAJOR brief version bump is detected (i.e., a new phase has started).
-An item that appeared in Next steps at the end of phase 1 and is not
-carried into phase 2 is not stale — it was consciously closed at the
-phase boundary, and an `ITEM-NNN` one still has its closure recorded in
-Closed. Only items that recur within the same phase count
-toward the staleness threshold.
+Phase-boundary reset: the staleness count restarts at a new phase (see
+memory/CONTEXT-SCHEMA.md's "Staleness"). An item that appeared in Next steps at the end of phase 1
+and is not carried into phase 2 is not stale: it was consciously
+closed at the phase boundary. If it has an `ITEM-NNN`, that closure is
+still recorded in Closed.
 
 ## Archive
 Trigger: once the live entry count exceeds 10 (i.e., reaches 11), move

@@ -39,8 +39,9 @@ outside the memory/ folder.
 DEC-NNN, SESS-NNN and ITEM-NNN numbers are never reused. Where the project
 has it, `scripts/check-memory-ids.sh memory` checks this, and also that each
 Closed entry in SESSIONS.md is one of the allowed forms, that an item's
-definition never changes (memory/CONTEXT-SCHEMA.md, "Item line"), and that no
-item leaves Next steps without being closed. The same check runs
+definition never changes and its status starts with a valid state word
+(memory/CONTEXT-SCHEMA.md, "Item line"), and that an item that leaves Next
+steps is either still open in CONTEXT.md or recorded as closed. The same check runs
 in CI on pull requests and on pushes where the project has
 `.github/workflows/memory-id-check.yml`, and `decide` and `wrap-up` run it
 before they commit: a failure stops the commit and leaves the files written.

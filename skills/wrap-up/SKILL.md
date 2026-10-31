@@ -172,12 +172,12 @@ output: "This is the first session wrap-up in phase [vX.0.0]. Applying
 phase-transition reset to CONTEXT.md."
 
 Phase-transition resets (applied only when a new phase is detected):
-- Staleness counters reset: the 3-session counts for both Open
-  Questions and Next steps staleness checks restart from zero.
+- Staleness counters reset: the 3-session counts for Open questions,
+  Active blockers and Next steps restart from zero.
   Items from the previous phase are not treated as stale — only
   items that recur within the current phase count toward the
   threshold.
-- CONTEXT.md Open Questions: review each item from the previous
+- CONTEXT.md Open questions: review each item from the previous
   snapshot against the new phase's scope (BRIEF.md "In" list). Items
   not relevant to the new scope require asking the user before
   dropping — per CONTEXT-SCHEMA.md's "Phase-transition reset" section,
@@ -205,6 +205,16 @@ form is rewritten in the item line form now: its current text, minus
 any progress notes, becomes its definition, and those notes become its
 status. Tell the user which items were converted.
 
+Every status starts with one of the four state words (Open, In
+progress, Waiting on <what>, Blocked on <what>; CONTEXT-SCHEMA.md's
+"Item line"). Choose the one that is true now, not the one it had
+last time. Waiting and Blocked name what they are on. An item that
+becomes Blocked moves to Active blockers (a "moved to" line in
+Closed), and one that stops being Blocked moves out of it. Every item
+in Active blockers is Blocked, and an ID that appears in both
+CONTEXT.md and Next steps has the same state word in both; the memory
+ID check fails the commit otherwise (CONTEXT-SCHEMA.md's "Item line").
+
 Items to review: read every `brief`-authored SESSIONS.md entry since the
 last `wrap-up` entry. For each line in its `Items to review:` field,
 decide with the user what the revision means for that item (a status
@@ -216,8 +226,7 @@ Next steps must, in the entry being drafted, still be in Next steps, be
 open in the drafted CONTEXT.md, or have a line in Closed. The memory ID
 check fails the commit otherwise.
 
-For each genuinely new
-item, mint the next free `ITEM-NNN` by scanning both the current
+For each genuinely new item, mint the next free `ITEM-NNN` by scanning both the current
 CONTEXT.md snapshot and memory/SESSIONS.md's Closed notes (live file
 and SESSIONS-ARCHIVE/, if it exists) for the highest number in use
 *or* ever closed, and assign one above the higher of the two (see
@@ -234,27 +243,27 @@ CONTEXT-SCHEMA.md's "Current focus" section describes (one short line each)
 the next session having to open every plan file by hand.
 
 Staleness checks — run both now, using phase-reset counts if a new
-phase was detected above. Both match by `ITEM-NNN` ID, not by prose
-similarity. An item that never received an ID (a project that hasn't
-adopted the scheme, or a pre-existing item not yet touched by a
-`wrap-up` run) falls back to the model's own judgment of prose
-similarity, same as before this scheme existed.
-1. Open Questions: if the same ID has appeared in Open Questions in
-   memory/CONTEXT.md across 3 or more consecutive sessions within
-   the current phase without resolving, flag this to the user before
-   writing and prompt a decision: either log it formally via `decide`
-   or explicitly defer it. Do not silently carry it forward again.
-2. Next steps: scan the last 3 SESSIONS.md entries within the current
-   phase (same Brief version MAJOR). If the same ID has appeared
-   across 3 or more consecutive entries without being acted on or
-   formally deferred, flag this to the user before writing and prompt
-   the same decision. Do not silently repeat it a fourth time.
+phase was detected above. What counts as stale, and how sessions are
+counted, is defined once in CONTEXT-SCHEMA.md's "Staleness" (under
+"Item line"); the steps below are how to find the earlier states.
+1. Next steps: compare each `ITEM-NNN` line's drafted state word with
+   its state in the last 2 `wrap-up`-written SESSIONS.md entries
+   within the current phase (same Brief version MAJOR).
+2. Open questions and Active blockers, for items not also in Next
+   steps: compare each item's drafted state word with its state in
+   the two previous committed versions of memory/CONTEXT.md
+   (`git log -2 --format=%h -- memory/CONTEXT.md`, then
+   `git show <hash>:memory/CONTEXT.md`). Without git, use judgment.
+For each stale item, flag it to the user before writing and prompt a
+decision: log it formally via `decide`, explicitly defer it, or carry
+it with the user's say-so. Never carry it forward silently.
 
 Pull request waiting: when this branch has an open pull request that will
 not be merged in this sitting, write the merge as a waiting state in Next
-steps ("ITEM-NNN: PR #N awaiting merge"), not as the commands to merge,
-deploy or clean up. Whoever merges records what follows in their own
-session.
+steps, on the item the pull request delivers (`Status: Waiting on PR #N
+being merged`), or as a plain line with no ID if no item covers it. Never
+write the commands to merge, deploy or clean up. Whoever merges records
+what follows in their own session.
 
 This drafting pass produces: the final Current focus / Active
 blockers / Open questions / Recently completed content, and the full

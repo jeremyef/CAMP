@@ -70,9 +70,29 @@ Each item is one bullet with two parts:
   then copied word for word every time the ID appears again, in
   CONTEXT.md and in every SESSIONS.md Next steps line. It never contains
   the text "Status:".
-- **Status**: where the item stands now: progress, what it waits on,
-  who carried it. Only `wrap-up` changes it, and it may change every
-  session.
+- **Status**: where the item stands now. Only `wrap-up` changes it,
+  and it may change every session. It always starts with a state word:
+
+      Status: <State>[ on <what>][; <note>]
+
+  The state is exactly one of these four, in sentence case:
+  - **Open**: not started (a task) or unanswered (a question).
+  - **In progress**: someone is working on it.
+  - **Waiting on <what>**: it cannot move until something named
+    happens: another item, a pull request, a person, a date.
+  - **Blocked on <what>**: like Waiting, but there is no way to work
+    around it. A Blocked item lives in Active blockers, and every item
+    in Active blockers is Blocked.
+
+  Waiting and Blocked always name what they are on; a bare "Waiting."
+  tells the next session nothing to check. The note after `; ` is
+  optional free text (progress, who carried it). There is no Done,
+  Resolved or Deferred state: an item that finishes or is set aside
+  is closed in Closed with its reason, and leaves the list.
+
+  Examples: `Status: Open.` · `Status: In progress; review half
+  done.` · `Status: Waiting on PR #4 being merged.` · `Status: Blocked
+  on staging credentials from DevOps; requested 2026-07-08.`
 
 Changing what an item covers is never a reword, however small. If the
 work grows, shrinks, splits or turns into something else, close the
@@ -92,7 +112,33 @@ definition. Where the project has it, the memory ID check enforces
 this: a definition that differs between two appearances of the same
 ID fails, and so does an older-form item line in CONTEXT.md or the
 latest SESSIONS.md entry once the project has written any line in
-this form.
+this form. In CONTEXT.md and the latest entry it also checks the state
+word, that Waiting and Blocked name what they are on, that every item
+in Active blockers is Blocked, that a Blocked item is in Active
+blockers (never under Open questions, and a Blocked line in Next steps
+only for an ID that is in Active blockers), and that an ID listed in
+both CONTEXT.md and the latest Next steps has the same state word in
+both. Older entries are history and their statuses are not checked.
+
+**Staleness.** An item is stale when its state word has been the same
+in 3 or more consecutive sessions within the current phase, whatever
+its note says. Counting rules:
+- The session being drafted counts as one of the 3.
+- A session is a `wrap-up`-written SESSIONS.md entry. `brief`-written
+  entries are skipped: they only copy the previous lines.
+- Every state counts, Waiting and Blocked included: an unchanged wait
+  is exactly what should be re-asked.
+- Earlier states come from past SESSIONS.md Next steps for an item
+  listed there, and, for an item kept only in CONTEXT.md, from the
+  previous committed versions of CONTEXT.md in git. Without git, use
+  judgment.
+- The count restarts at a new phase (a MAJOR brief version).
+- An item with no ID, or a status with no state word (written before
+  state words existed), falls back to judgment.
+
+A stale item is not an error. `wrap-up` flags it to the user and asks
+for a decision: log it via `decide`, defer it formally, or carry it
+with the user's say-so. The memory ID check never computes staleness.
 
 ### Closure vocabulary
 When an item stops being open, that session's SESSIONS.md entry
@@ -136,10 +182,12 @@ rewritten by a `wrap-up` run.
 
 **Accepted residual risk:** nothing mechanically stops an item from
 being closed and a near-identical item reopened as "new" to dodge the
-3-session staleness check (see Open questions below). No fix is
+3-session staleness check (see "Staleness" under "Item line" above). No fix is
 applied for this — it would require reintroducing judgment-based
-prose matching, which this scheme exists to avoid. Revisit if CAMP
-moves toward more autonomous, less human-reviewed operation.
+prose matching, which this scheme exists to avoid. The same holds for
+switching an item's state word back and forth to restart its count:
+the change is visible in the log, but nothing prevents it. Revisit if
+CAMP moves toward more autonomous, less human-reviewed operation.
 
 ## Process — read before write
 Before generating new content, `wrap-up` reads the existing CONTEXT.md
@@ -188,7 +236,7 @@ When the first `wrap-up` of a new phase runs — see skills/wrap-up/SKILL.md
 the single source of truth for the detection mechanism, not this
 schema — the following resets apply:
 
-1. Do not carry Open Questions forward automatically. Review each item:
+1. Do not carry Open questions forward automatically. Review each item:
    - If it's relevant to the new phase's scope, carry it forward (same
      ID).
    - If it was phase-1-specific and no longer applies, **ask the user
@@ -233,9 +281,13 @@ actively preventing progress right now — not a concern, not a
 question, but a concrete dependency that cannot be worked around without
 resolving it first. If it can be worked around, it's an Open question,
 not a blocker. Each item is a bullet in the item line form
-`- ITEM-NNN: <definition> Status: <status>` (see "Item line" above) —
-never a prefix on the literal value "None", and never more than one
-item per bullet.
+`- ITEM-NNN: <definition> Status: Blocked on <what>` (see "Item line"
+above). Every item here is Blocked, and a Blocked item is never listed
+under Open questions; if it is also in Next steps, it is Blocked there
+too. An item that is no longer blocked moves out (a "moved to"
+line in Closed). Never put an ID on the literal value "None", and
+never more than one item per bullet. Staleness counts here too (see
+"Staleness" under "Item line" above).
 
 ## Open questions
 0-3 lines, or "None" — a guide, not a binding sub-limit, same as
@@ -247,13 +299,11 @@ while these sit open. Once something here becomes a real decision
 point (something that would otherwise get re-litigated later), move
 it through the `decide` skill rather than letting it live here
 indefinitely. Each item is a bullet in the item line form (see
-"Item line" above) — never a prefix on the literal value "None", and
-never more than one item per bullet. If the same ID appears in Open questions
-across 3 or more
-consecutive sessions without resolving — a check deterministic by ID,
-not judged by prose similarity — `wrap-up` must flag this to the user
-and prompt a decision to either formally decide it via `decide` or
-formally defer it — not silently carry it forward again.
+"Item line" above). Never put an ID on the literal value "None", and
+never more than one item per bullet. An item here that goes stale (see
+"Staleness" under "Item line" above) is flagged by `wrap-up`, which
+prompts a decision to formally decide it via `decide`, formally defer
+it, or carry it with the user's say-so — never silently again.
 
 ## Recently completed
 0-5 lines. What just finished, included for continuity across the
@@ -319,7 +369,7 @@ handling above, since nothing here is a never-cut section.
 ## Relationship to memory/DECISIONS.md
 Open questions is for things not yet formalized as a decision. It is
 explicitly not a lightweight substitute for `decide` — if something
-has been sitting here across 3 sessions, it has already demonstrated
+has gone stale here (see "Staleness" under "Item line"), it has already demonstrated
 it matters enough to log properly.
 
 ---
@@ -338,7 +388,7 @@ None
 ## Open questions
 - ITEM-003: Should BRIEF-TEMPLATE.md's MAJOR/MINOR/PATCH versioning
   rules go through an adversarial pass before being treated as locked?
-  Status: raised last session; no pass scheduled yet.
+  Status: Open; raised last session, no pass scheduled yet.
 
 ## Recently completed
 - AGENTS.md finalized and saved as artifact.
@@ -376,13 +426,13 @@ Auth flow refactor, payment integration groundwork, and API rate-limit
 handling — all active in parallel this sprint.
 
 ## Active blockers
-- ITEM-011: Waiting on staging credentials from DevOps before payment
-  integration can be tested end-to-end. Status: requested 2026-07-08,
-  chased 2026-07-10.
+- ITEM-011: Obtain staging credentials from DevOps so payment
+  integration can be tested end-to-end. Status: Blocked on staging
+  credentials from DevOps; requested 2026-07-08, chased 2026-07-10.
 
 ## Open questions
 - ITEM-014: Should rate-limit retries use exponential backoff or fixed
-  intervals? Status: open; benchmarks pending.
+  intervals? Status: Waiting on the load-test benchmarks.
 
 ## Recently completed
 [Truncated — see SESSIONS.md SESS-022 for this session's output]
