@@ -124,22 +124,41 @@ project stakes clearly warrant it.
 
 ---
 
+## Phases
+
+A phase is a stretch of work toward one goal, the goal stated in
+Purpose and its "Done when". A new phase starts when the project takes
+on a different goal, because the previous one is done or abandoned.
+Adding, removing or adjusting work toward the same goal stays in the
+same phase, however large the change.
+
+Completed In items stay in Scope until the phase ends.
+
+---
+
 ## Versioning
 
 The version line format is: `# BRIEF.md — vMAJOR.MINOR.PATCH (YYYY-MM-DD)`
 
-Bump rules — evaluated in order, stopping at the first that applies:
-1. MAJOR — any change to the content of Scope's "In" or "Out" lines,
-   regardless of downstream impact on past decisions. Wording-only
-   changes that don't alter meaning are PATCH, not MAJOR.
-2. MINOR — a new section is added, OR an existing section changes in
-   a way that passes the quality bar for that section but would have
-   answered the original question differently (Success criteria
-   revised from "reduce to 0-1/month" to "reduce by 80%"). If both
-   a MINOR-level and a MAJOR-level change occur in the same rebrief,
-   MAJOR takes precedence.
-3. PATCH — all other changes: wording clarified, formatting adjusted,
-   Notes updated, no meaning change in any gated section.
+Bump rules:
+- MAJOR: a new phase, and only when the user says so. On any revision
+  that changes meaning, `brief` asks "Does this start a new phase?" with
+  its own recommendation and reason, and the user decides. The answer
+  and reason are recorded in the SESSIONS.md entry `brief` writes. A
+  MAJOR needs a Phase name.
+- MINOR: any other change in meaning, in any section except Notes.
+- PATCH: wording only, no change in meaning. A correction, where the
+  user confirms a line in any section never said what they meant, is
+  PATCH, and the commit message says "clarify". Notes edits are always
+  PATCH.
+
+Whatever the bump, a revision that moves an Out item to In or adds an
+In item runs the deferred-decisions check (`brief` Step 0b).
+
+After a MAJOR bump, session start announces the new phase, the first
+`wrap-up` of the phase resets CONTEXT.md, and `decide` flags matched
+decisions from the previous phase. MINOR and PATCH change none of
+this.
 
 MAJOR and MINOR bumps: commit + annotated tag `brief-vX.Y`.
 PATCH bumps: commit only, no tag.

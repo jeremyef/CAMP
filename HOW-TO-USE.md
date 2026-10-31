@@ -19,7 +19,7 @@ research, or planning — the structure is the same either way.
 
 All four live in a `memory/` subdirectory of your project.
 
-**BRIEF.md** is the foundation. It defines what the project is, what's in scope, what's out of scope, and what success looks like. It's the document everything else is measured against — decisions are checked against it, scope creep is caught by comparing proposals to it. It changes rarely and only deliberately. Think of it as scoped to a *phase* of the project, not the entire project — when a phase ends and the next begins, the brief is updated to reflect the new scope.
+**BRIEF.md** is the foundation. It defines what the project is, what's in scope, what's out of scope, and what success looks like. It's the document everything else is measured against — decisions are checked against it, scope creep is caught by comparing proposals to it. It changes rarely and only deliberately. Think of it as scoped to a *phase* of the project, not the entire project. Within a phase the brief is revised when the scope changes; when a phase ends and the next begins, it is updated to describe the new goal.
 
 **CONTEXT.md** is the current snapshot. It answers "where does this project stand right now" — what's being worked on, what's blocked, what's unresolved, what just finished. It gets fully rewritten at the end of every session. It's the first thing a new session reads after the brief, and it's deliberately short (capped at 40 lines) so it stays fast to read and process.
 
@@ -31,7 +31,7 @@ All four live in a `memory/` subdirectory of your project.
 
 ## The four skills
 
-**`brief`** creates or updates BRIEF.md. It's invoked at the start of a new project, and again whenever the project is moving into a new phase with a genuinely different scope. It guides you through the content section by section, pushes back on vague answers, and requires both an "In" and an "Out" list in the Scope section before it'll write anything. It's the most deliberate and least frequent of the four skills.
+**`brief`** creates or updates BRIEF.md. It's invoked at the start of a new project, again whenever the scope or direction changes, and when the project starts a new phase. It guides you through the content section by section, pushes back on vague answers, and requires both an "In" and an "Out" list in the Scope section before it'll write anything. It's the most deliberate and least frequent of the four skills.
 
 **`decide`** logs a decision to DECISIONS.md. It fires after a choice has been made in conversation — not at the start of a discussion, but at the end, when something's been settled. It checks the decision against the current scope, scans for prior entries on the same topic, shows you the proposed entry for confirmation, and then writes and commits it. It never fires automatically during a discussion; you invoke it once you've reached a conclusion.
 
@@ -77,9 +77,19 @@ At the end of the session, invoke `wrap-up`. It handles CONTEXT.md and SESSIONS.
 
 ## Phase transitions
 
-A project brief is scoped to a phase, not the entire project lifetime. When a meaningful chunk of work is complete and the next phase has a genuinely different scope, run `brief` again. It reads the existing brief, identifies what's changing, proposes the version bump (MAJOR if the Scope In/Out lines change, MINOR for other structural changes), and rewrites the file.
+A project brief is scoped to a phase, not the entire project lifetime. A phase is a stretch of work toward one goal, the goal stated in Purpose and its "Done when". A new phase starts when the project takes on a different goal, because the previous one is done or abandoned. Adding, removing or adjusting work toward the same goal stays in the same phase, however large the change.
 
-Two things happen automatically at a phase transition: the brief skill scans DECISIONS.md for any entries that were Deferred under the old scope but are now in scope under the new one, and surfaces them before the session begins; and the first `wrap-up` of the new phase applies a reset to CONTEXT.md — reviewing each Open Question against the new scope (asking you before dropping any) and clearing Recently completed items, rather than carrying them forward blindly.
+Every change to the brief goes through `brief`, which reads the existing brief, identifies what's changing, proposes the version bump and rewrites the file. The bump rules:
+
+- MAJOR: a new phase, and only when the user says so. On any revision that changes meaning, `brief` asks "Does this start a new phase?" with its own recommendation and reason, and the user decides. The answer and reason are recorded in the SESSIONS.md entry `brief` writes. A MAJOR needs a Phase name.
+- MINOR: any other change in meaning, in any section except Notes.
+- PATCH: wording only, no change in meaning. A correction, where the user confirms a line in any section never said what they meant, is PATCH, and the commit message says "clarify". Notes edits are always PATCH.
+
+So adding an item to the In list is usually MINOR: the project keeps its goal, and nothing resets. Completed In items stay in Scope until the phase ends.
+
+Whatever the bump, a revision that moves an Out item to In or adds an In item runs the deferred-decisions check (`brief` Step 0b). It scans DECISIONS.md for entries that were Deferred but are now in scope, and lists them before going on.
+
+A new phase (MAJOR) also changes what the next sessions do. Session start announces it, and the first `wrap-up` of the new phase applies a reset to CONTEXT.md: it reviews each Open Question against the new scope (asking you before dropping any) and clears Recently completed items, rather than carrying them forward blindly. MINOR and PATCH revisions leave CONTEXT.md as it is.
 
 All decisions made under the old scope remain in DECISIONS.md with their original context. Nothing is lost — they're just understood as belonging to the previous phase when read later.
 
@@ -87,7 +97,9 @@ All decisions made under the old scope remain in DECISIONS.md with their origina
 
 ## Branches
 
-If your project uses git, CAMP can keep each piece of in-scope work on its own *branch*: a separate line of history, so unfinished work doesn't touch your main version until you are ready to merge it. You don't manage this yourself. The agent tells you which branch it will use before it starts, and creates it. The setting is one line in BRIEF.md under "Working agreements" (`Branches: on`, `Branches: off`, or your own wording), which `brief` offers when you set up a project (or at a later revision if the line is missing), or a logged decision about branches. If a project has neither, the branching rules do not apply and work stays on the branch you are on. The safety checks apply either way: before saving your memory files, `wrap-up` checks whether your branch has already been merged, and asks you before doing anything if it has. To avoid that, wrap up before you merge the pull request, so your session notes are merged with the code.
+If your project uses git, CAMP can keep each piece of in-scope work on its own *branch*: a separate line of history, so unfinished work doesn't touch your main version until you are ready to merge it. You don't manage this yourself. The agent tells you which branch it will use before it starts, and creates it. The setting is one line in BRIEF.md under "Working agreements" (`Branches: on`, `Branches: off`, or your own wording), which `brief` offers when you set up a project (or at a later revision if the line is missing), or a logged decision about branches. If a project has neither, the branching rules do not apply and work stays on the branch you are on. The safety checks apply either way: before saving your memory files, `wrap-up` checks whether your branch has already been merged, and asks you before doing anything if it has. Make `wrap-up` the last thing you do in a sitting. If you are about to merge the pull request, merge it first and then wrap up where your main branch is checked out, so the record covers the merge and whatever follows it. If the merge waits for later, or for someone else, wrap up on the branch; the notes will say the pull request is waiting.
+
+Merge pull requests with a merge commit, never squash or rebase: your memory files point at commits, and squashing or rebasing rewrites them. At the start of each session CAMP also tells you when main (or its copy on GitHub) or another branch has newer memory than the branch you are on, and offers to bring it in, and when a session seems to have ended without a wrap-up.
 
 ---
 
@@ -191,7 +203,7 @@ age — this is the biggest single payoff of the archiving mechanic.
 
 | File | Owned by | Updated | Never |
 |---|---|---|---|
-| BRIEF.md | `brief` skill | At project start; at phase transitions | Edited directly; touched by other skills |
+| BRIEF.md | `brief` skill | At project start; when scope changes; at phase transitions | Edited directly; touched by other skills |
 | CONTEXT.md | `wrap-up` skill | End of every session | Appended to; edited mid-session |
 | DECISIONS.md | `decide` skill | When a decision is made | Edited; entries deleted |
 | SESSIONS.md | `wrap-up` skill (also `brief`, for a first brief or a MAJOR or MINOR revision) | End of every session | Edited; entries deleted |

@@ -2,7 +2,8 @@
 
 ## ID format
 DEC-NNN, zero-padded to 3 digits, sequential, never reused, never
-renumbered once on the default branch. Two branches that each add the
+renumbered once on the default branch (AGENTS.md's Feature-branch workflow
+points here for DECISIONS.md conflicts). Two branches that each add the
 next number collide, usually as a git conflict at the end of the file. Before
 the second branch merges, whoever merges it, by hand, keeps both entries and
 gives its own the next free number, in the entry and in the references the

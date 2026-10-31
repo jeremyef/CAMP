@@ -31,6 +31,10 @@ below, this section is the single source of truth for all of them:
 - **Merged-branch check** (see that section below): if the branch is already
   merged, do not commit. Leave the memory files written and say so in the
   closing line.
+- **Pull request order** (see that section below): carry on wrapping up on
+  the current branch.
+- **Catch-up** (see that section below): never pull or merge; add a line to
+  the SESSIONS.md Summary naming the memory this checkout lacks.
 
 ## When this fires
 The user is ending a working session. Explicit triggers: "let's wrap
@@ -99,6 +103,45 @@ ask: "These non-memory files are uncommitted — commit them first, or
 proceed with the memory-only commit?" Wait for an explicit answer. Do not
 auto-continue.
 
+## Pull request order
+Wrap-up is the last thing in a sitting. On a branch other than the
+default branch, where `gh` is installed and the remote is on GitHub, look for
+an open pull request for this branch (`timeout 10 gh pr view --json
+number,state`; anything other than OPEN, or an error, means none). If one is
+open, ask: "PR #N is open. Will it be merged in this sitting?"
+- Yes, and the working tree is clean with nothing unpushed (`git rev-list
+  --count @{upstream}..HEAD` is 0): stop before writing anything and suggest
+  merging first, so this session's record covers the merge and whatever
+  follows it. The user merges, or, with an explicit yes, run `gh pr merge <N>
+  --merge` (never `--squash`, `--rebase` or `--delete-branch`). Then wrap-up
+  runs again where the default branch is checked out. If another worktree
+  holds the default branch, say which folder and stop: git will not check
+  out a branch another worktree holds. Otherwise `git switch <default>` and
+  `git pull --no-rebase`, then start wrap-up again. Nothing drafted on this
+  branch is carried across.
+- Yes, but there is uncommitted or unpushed work: say what the pull request
+  would not contain, and ask whether to commit and push first or to carry on
+  wrapping up here.
+- No: carry on here. Next steps record the merge as waiting (see "Drafting
+  CONTEXT.md's new content").
+
+## Catch-up with newer memory
+Before drafting, where the project has `scripts/check-branch-memory.sh` and
+`timeout` exists, run `timeout 30 bash scripts/check-branch-memory.sh
+--current` and show its notes. A note means the default branch (its remote
+copy) or this branch's upstream holds memory this checkout lacks, so a draft
+made now would leave it out. If the working tree is clean, offer to
+run the command the note names (`git pull --no-rebase ...` or `git merge
+--no-edit <remote>/<default>`); never run it unasked.
+- A conflict in any file outside memory/: run `git merge --abort` and carry
+  on, warning that the memory files will conflict when this branch merges.
+- A conflict only in memory files: resolve it under the schema policies
+  (memory/CONTEXT-SCHEMA.md "Branch-merge policy", and the "ID format"
+  sections of memory/SESSIONS-SCHEMA.md and memory/DECISIONS-SCHEMA.md), show
+  the result, and finish the merge commit only with the user's yes.
+- Declined, or the tree is not clean: carry on with the same warning, and
+  say so in the SESSIONS.md Summary.
+
 ## Session boundary
 A SESSIONS.md entry covers everything since the most recent prior
 entry in SESSIONS.md, whichever skill wrote it — `wrap-up`'s own last
@@ -146,10 +189,34 @@ Phase-transition resets (applied only when a new phase is detected):
 ## Drafting CONTEXT.md's new content (before writing either file)
 Read the existing memory/CONTEXT.md in full. For each item carried
 from the previous snapshot, apply exactly one of
-memory/CONTEXT-SCHEMA.md's closure-vocabulary outcomes (reworded —
-same ID, no closure note; merged; split; resolved; decided per
-DEC-NNN; deferred per DEC-NNN; dropped — always asking the user first;
-moved to a different section — not a closure). For each genuinely new
+memory/CONTEXT-SCHEMA.md's closure-vocabulary outcomes (status
+updated — same ID and definition, no closure note; merged; split;
+resolved; decided per DEC-NNN; deferred per DEC-NNN; dropped — always
+asking the user first; moved to a different section — not a closure).
+
+Only the status part of an item line (CONTEXT-SCHEMA.md's "Item line")
+ever changes. Copy the definition word for word from the item's
+previous appearance, in CONTEXT.md and in Next steps alike. If what the
+item covers has changed, even partly (work added, removed, or now
+tracked as a separate step), that is a split or a closure, not a status
+update: close it in Closed and mint new IDs for the work that
+continues. An open item still written in the older `- ITEM-NNN: text`
+form is rewritten in the item line form now: its current text, minus
+any progress notes, becomes its definition, and those notes become its
+status. Tell the user which items were converted.
+
+Items to review: read every `brief`-authored SESSIONS.md entry since the
+last `wrap-up` entry. For each line in its `Items to review:` field,
+decide with the user what the revision means for that item (a status
+update, a split, a merge or a closure) and apply it here. Say in the
+Summary what was done with each one. Never leave one unhandled.
+
+Next steps carried forward: every `ITEM-NNN` in the previous entry's
+Next steps must, in the entry being drafted, still be in Next steps, be
+open in the drafted CONTEXT.md, or have a line in Closed. The memory ID
+check fails the commit otherwise.
+
+For each genuinely new
 item, mint the next free `ITEM-NNN` by scanning both the current
 CONTEXT.md snapshot and memory/SESSIONS.md's Closed notes (live file
 and SESSIONS-ARCHIVE/, if it exists) for the highest number in use
@@ -182,6 +249,12 @@ similarity, same as before this scheme existed.
    across 3 or more consecutive entries without being acted on or
    formally deferred, flag this to the user before writing and prompt
    the same decision. Do not silently repeat it a fourth time.
+
+Pull request waiting: when this branch has an open pull request that will
+not be merged in this sitting, write the merge as a waiting state in Next
+steps ("ITEM-NNN: PR #N awaiting merge"), not as the commands to merge,
+deploy or clean up. Whoever merges records what follows in their own
+session.
 
 This drafting pass produces: the final Current focus / Active
 blockers / Open questions / Recently completed content, and the full
@@ -234,7 +307,9 @@ closure notes at all).
 
 Append one new entry following memory/SESSIONS-SCHEMA.md exactly —
 Summary, Brief version (current BRIEF.md version), Decisions, Closed
-(the closure notes from the drafting pass above, or "None"), Files
+(the closure notes from the drafting pass above, or "None"; one item per
+line, each exactly one of the forms SESSIONS-SCHEMA.md lists, with no other
+words on the line), Files
 touched (omit if none), Next steps, Context cap exception (only if
 used, per the overflow check above). This is append-only — never edit
 a past entry.
@@ -249,9 +324,9 @@ schema.
 Write the file using the content already drafted above — state
 pointer (first line, always — format: `[YYYY-MM-DD] [vX.Y.Z]
 <summary>`), Current focus, Active blockers, Open questions, Recently
-completed. Active blockers and Open questions lines carry the
-`ITEM-NNN:` prefix, one item per line (never more than one item on a
-single bullet).
+completed. Active blockers and Open questions items use the item line
+form `- ITEM-NNN: <definition> Status: <status>`, one item per bullet
+(never more than one item on a single bullet).
 
 Current focus, Active blockers, and Open questions are never cut for
 space — the overflow check above already resolved any case where they
@@ -280,6 +355,10 @@ git-detection rule; skip entirely if not):
   commit — do not force an empty commit. A Closed-only or
   Context-cap-exception-only change still counts as "changed."
 - Otherwise, run the "Merged-branch check" below before staging anything.
+- Then, where the project has it, run `bash scripts/check-memory-ids.sh
+  memory`. If it fails, do not commit: show its output, leave the files
+  written, and tell the user what to fix. If the script is missing,
+  say so in the closing line and carry on.
 - Then stage only memory/CONTEXT.md and memory/SESSIONS.md
   (+ memory/SESSIONS-ARCHIVE/<file> if archiving ran this turn).
 - Commit message: `chore(memory): session wrap-up [SESS-NNN]` where
@@ -290,9 +369,11 @@ git-detection rule; skip entirely if not):
 - End with one closing line: the branch the commits are on, and how many
   commits on it are not yet pushed (`git rev-list --count @{upstream}..HEAD`).
   If the branch has no upstream, say that instead, and that it may not have been
-  pushed; if its upstream is gone, say the remote copy was deleted. If the
-  branch is not the repo's default branch, say so explicitly. If no commit was
-  made, the line says so and, if the memory files changed, that they are written
+  pushed; if a pull request is open for it and commits are unpushed, say the
+  pull request gets this record only once they are pushed; if its upstream is
+  gone, say the remote copy was deleted. If the branch is not the repo's
+  default branch, say so explicitly. If no commit was made, the line says so
+  and, if the memory files changed, that they are written
   but not committed. On a branch other than the default, also say what the
   merged-branch check found: not merged, merged (and you stopped), or could not
   run, and why.
@@ -329,7 +410,11 @@ The branch is merged if any of these says so:
   (`git for-each-ref --format='%(upstream:track)' refs/heads/<branch>` shows
   `[gone]`), which usually means the pull request merged;
 - `gh pr view --json state` says MERGED (when `gh` is installed and the remote is
-  on GitHub), which also catches squash and rebase merges.
+  on GitHub), which also catches squash and rebase merges;
+- its tip is contained in the local default branch (`git merge-base
+  --is-ancestor HEAD <default>`), which catches a merge made locally and not
+  yet pushed. A brand-new branch is contained here too, so treat it
+  as in the first bullet.
 
 This check is best effort. It cannot see a squash or rebase merge, or a merged
 branch that has gained commits since, when the remote branch was kept and `gh` is
@@ -337,9 +422,18 @@ missing, a merge into a fork's upstream, work done in another clone, or anything
 when the fetch fails. The closing line names the branch
 and the result of the check, so a miss is visible.
 
-If the branch is merged, stop and say so before doing anything else, and list the
-branch's commits that the default branch does not contain (`git log
-<remote>/<default>..HEAD`), so work added after the merge is visible. Then offer,
+If only the local default branch contains it (merged locally, not pushed), the
+remote's default branch does not have the merge yet, so the recovery below does
+not fit. Stop, say so, and tell the user to run wrap-up again where the default
+branch is checked out: the folder of the worktree that holds it, or here after
+`git switch <default>`. That run drafts from the default branch's memory; never
+carry the files drafted here across. Leave them written; discard them (`git
+restore memory/`) only with an explicit yes.
+
+Otherwise, if the branch is merged, stop and say so before doing anything
+else, and list the branch's commits that the default branch does not
+contain (`git log <remote>/<default>..HEAD`), so work added after the merge
+is visible. Then offer,
 and never act unasked: (a) commit the memory files on a short-lived branch
 started from the remote's default branch, leaving your local default branch alone
 (`git switch -c chore/memory-<date> --no-track <remote>/<default>`), and tell the
@@ -349,8 +443,25 @@ leave the memory files as they are.
 
 ## Branch cleanup
 After a merged-branch recovery, offer to tidy up the branch you left; never act
-unasked. Remove its worktree first if it has one (`git worktree remove <path>`),
-never the one this session is standing in; if git refuses because it holds
+unasked.
+
+Before deleting any branch, here or whenever the user asks, list the memory
+commits it holds that the default branch lacks (`git log
+<remote>/<default>..<branch> -- memory/ ':(exclude)memory/*-SCHEMA.md' ':(exclude)memory/BRIEF-TEMPLATE.md'`),
+by the IDs in their subjects, and any `brief-vX.Y` tags on those commits (`git
+tag --points-at <commit>`). If there are any, ask what to do with them, with no
+default:
+- (a) carry them to the default branch: each decision re-logged there through
+  `decide` with a new number, its Context naming the original; the sessions
+  summarised in the next wrap-up there; a brief revision re-run through
+  `brief`, after asking whether to delete the local tag that would block its
+  `git tag` (never a remote tag);
+- (b) record the drop: a short `decide` entry on the default branch saying
+  what was tried and why it was dropped;
+- (c) delete anyway.
+
+To delete: remove the worktree first if it has one (`git worktree remove
+<path>`), never the one this session is standing in; if git refuses because it holds
 untracked or modified files, do not use `--force`: say what it holds and ask.
 Then delete the local branch with `git branch -d <branch>`. If that refuses (for
 example after a squash merge), or the user says the work is abandoned, show the

@@ -29,6 +29,8 @@ case "$TOOL" in
   *) exit 0 ;;
 esac
 
+# Claude Code passes absolute file paths, so this hook needs no project root
+# and works from any working directory.
 # Extract all file_path values — MultiEdit carries one per edit in the array
 while IFS= read -r FILE_PATH; do
   [ -n "$FILE_PATH" ] || continue

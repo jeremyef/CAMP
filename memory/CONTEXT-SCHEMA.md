@@ -14,13 +14,19 @@ tie, keep the version from the branch being merged in); do not attempt to
 hand-merge the two snapshots line by line. One exception: open `ITEM-NNN` items
 (Active blockers and Open questions) that appear only in the losing version are
 carried over into the kept version unchanged, with their IDs, because nothing
-else records them, unless the merged SESSIONS.md records that item as closed. If
+else records them, unless the merged SESSIONS.md records that item as closed.
+Likewise, an open item in the kept version that the merged SESSIONS.md records
+as closed is removed from it. If
 that pushes the file past its line cap, the next `wrap-up`'s overflow check
 resolves it. The next `wrap-up` to run after the merge regenerates CONTEXT.md
 fresh from its own read-before-write pass, so
 anything genuinely still relevant from the losing branch's snapshot
 gets a chance to be re-surfaced then, not reconstructed by the merge
 itself.
+
+AGENTS.md's Feature-branch workflow points here for memory-file conflicts.
+`wrap-up`'s catch-up makes them rarer: it offers to bring the
+default branch's memory in before drafting.
 
 ## ID format
 `ITEM-NNN`, zero-padded to 3 digits, never reused. One namespace covers
@@ -54,6 +60,40 @@ state. The historical record of an ID's lifecycle lives in that
 session's memory/SESSIONS.md entry instead, written as a closure note
 — never in CONTEXT.md itself, and never silently.
 
+### Item line: definition and status
+Each item is one bullet with two parts:
+
+    - ITEM-NNN: <definition> Status: <status>
+
+- **Definition**: what the item covers, the work to do or the question
+  to answer. It is set when the item is first written in this form and
+  then copied word for word every time the ID appears again, in
+  CONTEXT.md and in every SESSIONS.md Next steps line. It never contains
+  the text "Status:".
+- **Status**: where the item stands now: progress, what it waits on,
+  who carried it. Only `wrap-up` changes it, and it may change every
+  session.
+
+Changing what an item covers is never a reword, however small. If the
+work grows, shrinks, splits or turns into something else, close the
+item in that session's Closed field (split into, merged into, resolved
+and so on) and mint new IDs for the work that continues. To correct a
+definition that was wrong from the start, close the item as "split
+into ITEM-MMM" with one new ID that carries the corrected definition.
+This is what keeps work from leaving tracking unnoticed: an item whose
+text is rewritten to cover less keeps its ID, so every ID-based check
+sees it as unchanged while the part that was cut is no longer tracked.
+
+A bullet may wrap; an indented line directly below it continues it.
+Lines written in the older `- ITEM-NNN: text` form, before this rule,
+stay as they are in older SESSIONS.md entries. The first `wrap-up`
+that rewrites an open item writes it in this form, which sets its
+definition. Where the project has it, the memory ID check enforces
+this: a definition that differs between two appearances of the same
+ID fails, and so does an older-form item line in CONTEXT.md or the
+latest SESSIONS.md entry once the project has written any line in
+this form.
+
 ### Closure vocabulary
 When an item stops being open, that session's SESSIONS.md entry
 records why, using exactly one of:
@@ -71,7 +111,8 @@ records why, using exactly one of:
   resulting items are new IDs, recorded on the parent's closure line.
   This one line records the relationship in both directions — the
   new items don't need (and have no field to carry) a note of their
-  own pointing back.
+  own pointing back. A split into a single new ID is how a wrong
+  definition is corrected (see "Item line" above).
 - **dropped** — no longer relevant, and none of the above applies
   (e.g. a phase-transition scope change). Always requires asking the
   user first — see "Phase-transition reset" below.
@@ -191,9 +232,10 @@ number. A blocker is something external or unresolved that is
 actively preventing progress right now — not a concern, not a
 question, but a concrete dependency that cannot be worked around without
 resolving it first. If it can be worked around, it's an Open question,
-not a blocker. Each line is a bullet prefixed `ITEM-NNN:` (see ID
-format above) — never a prefix on the literal value "None", and never
-more than one item per line.
+not a blocker. Each item is a bullet in the item line form
+`- ITEM-NNN: <definition> Status: <status>` (see "Item line" above) —
+never a prefix on the literal value "None", and never more than one
+item per bullet.
 
 ## Open questions
 0-3 lines, or "None" — a guide, not a binding sub-limit, same as
@@ -204,9 +246,9 @@ The distinction from Active blockers: work can continue in parallel
 while these sit open. Once something here becomes a real decision
 point (something that would otherwise get re-litigated later), move
 it through the `decide` skill rather than letting it live here
-indefinitely. Each line is a bullet prefixed `ITEM-NNN:` (see ID
-format above) — never a prefix on the literal value "None", and never
-more than one item per line. If the same ID appears in Open questions
+indefinitely. Each item is a bullet in the item line form (see
+"Item line" above) — never a prefix on the literal value "None", and
+never more than one item per bullet. If the same ID appears in Open questions
 across 3 or more
 consecutive sessions without resolving — a check deterministic by ID,
 not judged by prose similarity — `wrap-up` must flag this to the user
@@ -296,6 +338,7 @@ None
 ## Open questions
 - ITEM-003: Should BRIEF-TEMPLATE.md's MAJOR/MINOR/PATCH versioning
   rules go through an adversarial pass before being treated as locked?
+  Status: raised last session; no pass scheduled yet.
 
 ## Recently completed
 - AGENTS.md finalized and saved as artifact.
@@ -334,11 +377,12 @@ handling — all active in parallel this sprint.
 
 ## Active blockers
 - ITEM-011: Waiting on staging credentials from DevOps before payment
-  integration can be tested end-to-end.
+  integration can be tested end-to-end. Status: requested 2026-07-08,
+  chased 2026-07-10.
 
 ## Open questions
 - ITEM-014: Should rate-limit retries use exponential backoff or fixed
-  intervals?
+  intervals? Status: open; benchmarks pending.
 
 ## Recently completed
 [Truncated — see SESSIONS.md SESS-022 for this session's output]

@@ -39,7 +39,25 @@ plan_status() {
   plan_status_raw "$1" | sed -nE 's/^(Draft|Approved|In Progress|Paused|Complete|Superseded)([^A-Za-z].*)?$/\1/p'
 }
 
-PLANS_DIR=".claude/plans"
+# The project's root, found from the hook input's cwd so a `cd` into a
+# subfolder or a linked worktree still reads the right plans: the git root of
+# cwd, else $CLAUDE_PROJECT_DIR (where the session started), else the current
+# directory.
+project_root() {
+  local cwd root
+  cwd=$(python3 -c 'import json,sys
+try: print(json.loads(sys.argv[1]).get("cwd") or "")
+except Exception: print("")' "$INPUT" 2>/dev/null)
+  if [ -n "$cwd" ] && [ -d "$cwd" ]; then
+    root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
+  fi
+  [ -n "$root" ] || root="${CLAUDE_PROJECT_DIR:-}"
+  [ -n "$root" ] || root=$(pwd)
+  printf '%s\n' "$root"
+}
+
+ROOT=$(project_root)
+PLANS_DIR="$ROOT/.claude/plans"
 [ -d "$PLANS_DIR" ] || exit 0
 
 # plans_with_status STATUS: plan files whose header status is exactly STATUS.
@@ -54,7 +72,7 @@ plans_with_status() {
 ACTIVE_PLAN=$(plans_with_status "In Progress" | xargs -r ls -t | head -n 1)
 
 if [ -n "$ACTIVE_PLAN" ]; then
-  json_context "Active plan: $ACTIVE_PLAN. If this edit completes a TODO item, check it off there before continuing."
+  json_context "Active plan: ${ACTIVE_PLAN#"$ROOT"/}. If this edit completes a TODO item, check it off there before continuing."
   exit 0
 fi
 
@@ -84,7 +102,7 @@ esac
 
 SESSION_ID=$(echo "$INPUT" | grep -o '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')
 SET_KEY=$(printf '%s\n' "${APPROVED[@]}" | md5sum | cut -d' ' -f1)
-MARKER_DIR=".claude/.reminders"
+MARKER_DIR="$ROOT/.claude/.reminders"
 MARKER_FILE="$MARKER_DIR/${SESSION_ID:-nosession}-${SET_KEY}"
 mkdir -p "$MARKER_DIR"
 if [ -f "$MARKER_FILE" ]; then
@@ -95,7 +113,7 @@ touch "$MARKER_FILE"
 LIST=""
 for plan in "${APPROVED[@]}"; do
   TITLE=$(head -n 1 "$plan" | sed -E 's/^# Plan: //')
-  LIST="${LIST}${plan} (\"${TITLE}\"); "
+  LIST="${LIST}${plan#"$ROOT"/} (\"${TITLE}\"); "
 done
 
 json_context "This edit is outside the plans/memory directories, and these plans are Approved but not yet In Progress: ${LIST}If this edit is implementation work for one of them, ask the user whether to mark that specific plan In Progress -- don't update its Status line without confirming."

@@ -38,9 +38,13 @@ outside the memory/ folder.
 ## Memory ID check
 DEC-NNN, SESS-NNN and ITEM-NNN numbers are never reused. Where the project
 has it, `scripts/check-memory-ids.sh memory` checks this, and also that each
-Closed entry in SESSIONS.md is one of the allowed forms. The same check runs
+Closed entry in SESSIONS.md is one of the allowed forms, that an item's
+definition never changes (memory/CONTEXT-SCHEMA.md, "Item line"), and that no
+item leaves Next steps without being closed. The same check runs
 in CI on pull requests and on pushes where the project has
-`.github/workflows/memory-id-check.yml`. Two branches that each add the
+`.github/workflows/memory-id-check.yml`, and `decide` and `wrap-up` run it
+before they commit: a failure stops the commit and leaves the files written.
+Two branches that each add the
 next number will collide: the check reports it, and whoever merges second
 gives their new entry the next free number before it reaches the default
 branch. Collisions are caught by this check and fixed by hand, not prevented
@@ -69,6 +73,21 @@ are stubs with nothing meaningful to read. In this case:
 - Announce: "This is the first session for this project. Run `/brief`
   before any other work — it creates BRIEF.md and writes SESS-001."
 - Wait for the user to run `/brief` before proceeding.
+
+Pre-check: newer memory elsewhere (after step 1, before step 2):
+Skip it in the creation session, and when `scripts/check-branch-memory.sh`
+or `timeout` is missing. Otherwise run
+`timeout 30 bash scripts/check-branch-memory.sh` from the project root and
+print its notes exactly as given. It reports memory this checkout lacks on
+the default branch, its remote copy or this branch's upstream; other branches
+with newer memory; and branches with commits that no wrap-up followed.
+If a note names a pull or merge, the working tree is clean and HEAD
+is on a named branch, offer to run that command; never run it unasked. If it
+stops on a conflict of any kind, abort it (`git merge --abort`) and continue
+with a warning that the memory read next is not current: no skill is running,
+so nothing resolves memory conflicts here. If the catch-up changed this file,
+re-read it before step 2. Unattended, print the notes only. Swallow any
+failure silently, as in step 7.
 
 Steps, before responding to the user's actual request:
 1. Read this file.
@@ -253,7 +272,27 @@ In any project that uses git:
   section has the procedure and says what counts as merged.
 - Cleanup: offer to delete a merged branch and its worktree. Never delete
   unmerged work without showing what would be lost and getting confirmation,
-  and never delete remote branches unasked.
+  and never delete remote branches or tags unasked. Before deleting any branch
+  with memory commits the default branch lacks (decisions, sessions, brief
+  revisions and their tags), list them separately and ask: carry them to the
+  default branch, record the drop in a short `decide` entry there, or delete
+  anyway. There is no default; the `wrap-up` skill's "Branch cleanup" section
+  has the steps.
+- Merge commits only: merge pull requests with a merge commit
+  (`gh pr merge --merge`, `git merge --no-ff`), never squash or rebase. Memory
+  cites commits: SESSIONS and CONTEXT quote hashes, each DEC-ID has exactly
+  one commit, and code commits carry `Decision:` footers. A squash or rebase
+  rewrites or folds those commits, so the references break and the history
+  of how the work got there is lost.
+- Catch-up: bringing newer memory into this checkout (the session-start
+  pre-check, or `wrap-up`'s catch-up) is the user's call each time, runs only
+  on a clean working tree, and uses `git pull --no-rebase` or
+  `git merge --no-edit <remote>/<default>`. It is not a skill write, so
+  Staging discipline does not apply to it. A code conflict always aborts it.
+- Memory-file conflicts (inside `wrap-up`'s catch-up, or when a branch
+  merges): follow the schema policies, never take one side whole:
+  memory/CONTEXT-SCHEMA.md "Branch-merge policy", and the "ID format"
+  sections of memory/SESSIONS-SCHEMA.md and memory/DECISIONS-SCHEMA.md.
 - Regular checkout: the skills run from a regular checkout, or a linked
   worktree, on a named branch, never from a detached HEAD. If HEAD is
   detached, stop and ask the user to switch to a named branch before anything

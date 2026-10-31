@@ -10,13 +10,20 @@
 #   ITEM-NNN  one defining bullet per ID in CONTEXT.md
 #   ITEM-NNN  no ID open in CONTEXT.md may be recorded as closed in SESSIONS.md
 #             or SESSIONS-ARCHIVE/ (retired numbers are never reused)
+#   ITEM-NNN  an item line "- ITEM-NNN: <definition> Status: <status>" keeps
+#             the same definition everywhere the ID appears in that form
+#             (CONTEXT.md, and Next steps in SESSIONS.md and SESSIONS-ARCHIVE/)
+#   ITEM-NNN  once any line uses that form, every item in CONTEXT.md and in
+#             the latest entry's Next steps must use it too
+#   ITEM-NNN  an ID in the previous entry's Next steps is still in the latest
+#             entry's Next steps, open in CONTEXT.md, or recorded as closed
 #
 # The script reads each ID only from where the schemas say it is defined (see
 # the comments on each check). Anything else that mentions an ID is a
 # reference and is ignored, so an Index line, an archive-pointer line, or a
 # title that names another entry is never mistaken for a second definition.
 # Closed entries in SESSIONS.md are validated against a strict whitelist
-# (memory/DECISIONS.md, DEC-004), and items in CONTEXT.md must be written
+# (the forms memory/SESSIONS-SCHEMA.md lists), and items in CONTEXT.md must be written
 # exactly "- ITEM-NNN: text". Warnings (::warning::) never change the exit code.
 #
 # Known limits (deliberate, not oversights):
@@ -28,9 +35,16 @@
 #   - Only the subject of a Closed entry is treated as retired. An ID named
 #     only as a merge/split/re-mint target is not, so a child item that vanishes
 #     without its own closure note is not caught here. wrap-up's minting rule
-#     and its no-silent-drops rule are the guard for that (see DEC-001).
+#     and its no-silent-drops rule are the guard for that.
 #   - A heading quoted inside an entry body, or a malformed heading, produces a
 #     warning and is never counted as a definition, so it cannot fail the check.
+#   - Only the current CONTEXT.md is read, never its earlier versions, so an
+#     item kept only in CONTEXT.md (not in Next steps) that disappears without
+#     a Closed line is not caught. wrap-up's no-silent-drops rule covers it.
+#   - Definitions are compared as text after joining wrapped lines and
+#     collapsing runs of spaces. The check cannot tell whether a status still
+#     fits its definition, or whether a definition was narrowed in the same
+#     session it was first written.
 set -euo pipefail
 shopt -s nullglob
 
@@ -107,7 +121,7 @@ check() {
 }
 
 # closed_item_ids FILE... : reads each SESSIONS entry's Closed field against a
-# strict whitelist (DEC-004; vocabulary from CONTEXT-SCHEMA.md). Output lines:
+# strict whitelist (vocabulary from CONTEXT-SCHEMA.md). Output lines:
 #   CLOSED<TAB>ITEM-NNN          the subject of a real closure (it is now retired)
 #   BAD<TAB>file<TAB>line<TAB>text   an entry that matches none of the forms
 # The field runs from "Closed:" to the next field label or heading; blank lines
@@ -172,6 +186,48 @@ context_items() {
   ' "$1"
 }
 
+# item_lines KIND FILE : every ITEM line, one record per item, wrapped lines
+# joined (an indented line continues the bullet above it). KIND is C for
+# CONTEXT.md (items under "## Active blockers" / "## Open questions") or S for
+# a SESSIONS file (items in each entry's Next steps field, as bullets or
+# inline after "Next steps:"). Output, tab-separated:
+#   KIND file line entry id form definition
+# entry is the entry's position in the file (1 = first; 0 for CONTEXT.md),
+# form is NEW when the text holds " Status: " and OLD otherwise, and
+# definition is the text before the first " Status: " (whitespace collapsed).
+item_lines() {
+  awk -v kind="$1" -v id="$ITEM_ID" '
+    function flush(   t, d, form, p) {
+      if (cur == "") return
+      t = cur; cur = ""
+      gsub(/[ \t]+/, " ", t); sub(/ $/, "", t)
+      match(t, id); iid = substr(t, RSTART, RLENGTH)
+      d = substr(t, RSTART + RLENGTH); sub(/^: */, "", d)
+      p = index(d, " Status: ")
+      if (p == 0 && d ~ /^Status: /) p = 1
+      if (p > 0) { form = "NEW"; d = substr(d, 1, p - 1) } else form = "OLD"
+      sub(/ $/, "", d)
+      printf "%s\t%s\t%d\t%d\t%s\t%s\t%s\n", kind, FILENAME, curline, entry, iid, form, d
+    }
+    function start(s, n) { flush(); cur = s; curline = n }
+    { sub(/\r$/, "") }
+    kind == "C" && /^## / { flush(); insec = ($0 ~ /^## Active blockers/ || $0 ~ /^## Open questions/); next }
+    kind == "S" && /^## SESS-/ { flush(); entry++; insec = 0; next }
+    kind == "S" && /^Next steps:/ {
+      flush(); insec = 1
+      rest = $0; sub(/^Next steps:[ \t]*/, "", rest)
+      if (rest ~ ("^" id ":")) start(rest, FNR)
+      next
+    }
+    kind == "S" && insec && (/^[A-Z][A-Za-z ]*:/ || /^#/) { flush(); insec = 0; next }
+    !insec { next }
+    $0 ~ ("^- " id ":") { s = $0; sub(/^- /, "", s); start(s, FNR); next }
+    /^[ \t]+[^ \t]/ && cur != "" { s = $0; sub(/^[ \t]+/, "", s); cur = cur " " s; next }
+    { flush() }
+    END { flush() }
+  ' "$2"
+}
+
 # --- DEC / SESS -------------------------------------------------------------
 check DEC DEC "$DEC_HEADING" '^Context:' \
   "Resolve by hand at merge time: keep the earlier entry, renumber the later one (in file order) to the next unused DEC number, and fix any references to it." \
@@ -216,6 +272,55 @@ if [ -f "$context" ]; then
   reused=$(comm -12 <(printf '%s\n' "$open_ids") <(printf '%s\n' "$closed_ids") | grep -v '^$' || true)
   for id in $reused; do
     echo "::error::$id is open in $context but a SESSIONS entry already records it as closed. Retired ITEM numbers are never reused. Re-mint the open item under a fresh ITEM number (one above the highest ever used, open or closed) and note '$id re-minted as ITEM-MMM' in that session's SESSIONS.md entry."
+    fail=1
+  done
+fi
+
+# --- ITEM definitions and carry-forward --------------------------------------
+records=$(
+  [ -f "$context" ] && item_lines C "$context"
+  for f in "${existing[@]}"; do item_lines S "$f"; done
+)
+
+# Same definition everywhere an ID appears in the item line form.
+changed=$(printf '%s\n' "$records" | awk -F'\t' '
+  $6 == "NEW" {
+    if (!($5 in def)) { def[$5] = $7; first[$5] = $2 ":" $3; next }
+    if ($7 != def[$5] && !($5 in bad)) { bad[$5] = 1; print $5 "\t" first[$5] "\t" def[$5] "\t" $2 ":" $3 "\t" $7 }
+  }')
+while IFS=$'\t' read -r id where1 def1 where2 def2; do
+  [ -n "$id" ] || continue
+  echo "::error::$id has two different definitions: \"$def1\" ($where1) and \"$def2\" ($where2). An item's definition never changes; only its Status does. If what the item covers changed, close it in Closed (split into / merged into / resolved ...) and mint new IDs for the work that continues."
+  fail=1
+done <<<"$changed"
+
+# The latest and previous entries are the last two in SESSIONS.md.
+latest=0
+if [ -f "$dir/SESSIONS.md" ]; then
+  latest=$(grep -c '^## SESS-' "$dir/SESSIONS.md" || true)
+fi
+in_scope=$(printf '%s\n' "$records" | awk -F'\t' -v f="$dir/SESSIONS.md" -v n="$latest" '
+  $1 == "C" || ($2 == f && $4 == n)')
+
+# Once the item line form is in use, CONTEXT.md and the latest entry use only it.
+if printf '%s\n' "$records" | awk -F'\t' '$6 == "NEW" { found = 1 } END { exit !found }'; then
+  while IFS=$'\t' read -r kind file lineno entry id form def; do
+    [ "$form" = OLD ] || continue
+    echo "::error file=$file,line=$lineno::$id is not in the item line form \"- ITEM-NNN: <definition> Status: <status>\". This project already uses that form, so every item in CONTEXT.md and in the latest entry's Next steps must too."
+    fail=1
+  done <<<"$in_scope"
+elif printf '%s\n' "$in_scope" | grep -q .; then
+  echo "::warning::Items are still in the older \"- ITEM-NNN: text\" form. The next wrap-up rewrites them as \"- ITEM-NNN: <definition> Status: <status>\"."
+fi
+
+# Nothing in the previous entry's Next steps disappears without a closure.
+if [ "$latest" -ge 2 ]; then
+  prev_ids=$(printf '%s\n' "$records" | awk -F'\t' -v f="$dir/SESSIONS.md" -v n="$((latest - 1))" '$1 == "S" && $2 == f && $4 == n { print $5 }' | sort -u)
+  kept_ids=$(printf '%s\n' "$in_scope" | awk -F'\t' '{ print $5 }' | sort -u)
+  for id in $prev_ids; do
+    grep -qx -- "$id" <<<"$kept_ids" && continue
+    grep -qx -- "$id" <<<"$closed_ids" && continue
+    echo "::error file=$dir/SESSIONS.md::$id is in the previous entry's Next steps but not in the latest entry's Next steps, not open in CONTEXT.md, and not recorded as closed. An item never disappears silently: carry it forward, or record why in the latest entry's Closed field."
     fail=1
   done
 fi

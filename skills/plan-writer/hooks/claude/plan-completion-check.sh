@@ -32,11 +32,29 @@ plan_status() {
   plan_status_raw "$1" | sed -nE 's/^(Draft|Approved|In Progress|Paused|Complete|Superseded)([^A-Za-z].*)?$/\1/p'
 }
 
+# The project's root, found from the hook input's cwd so a `cd` into a
+# subfolder or a linked worktree still reads the right plans: the git root of
+# cwd, else $CLAUDE_PROJECT_DIR (where the session started), else the current
+# directory.
+project_root() {
+  local cwd root
+  cwd=$(python3 -c 'import json,sys
+try: print(json.loads(sys.argv[1]).get("cwd") or "")
+except Exception: print("")' "$INPUT" 2>/dev/null)
+  if [ -n "$cwd" ] && [ -d "$cwd" ]; then
+    root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
+  fi
+  [ -n "$root" ] || root="${CLAUDE_PROJECT_DIR:-}"
+  [ -n "$root" ] || root=$(pwd)
+  printf '%s\n' "$root"
+}
+
 if echo "$INPUT" | grep -q '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then
   exit 0
 fi
 
-PLANS_DIR=".claude/plans"
+ROOT=$(project_root)
+PLANS_DIR="$ROOT/.claude/plans"
 [ -d "$PLANS_DIR" ] || exit 0
 
 # Collect every problem across all plans and report them in one block, so a
@@ -44,12 +62,13 @@ PLANS_DIR=".claude/plans"
 PROBLEMS=""
 for plan in "$PLANS_DIR"/*.md; do
   [ -f "$plan" ] || continue
+  NAME="${plan#"$ROOT"/}"
 
   STATUS=$(plan_status "$plan")
   if [ -z "$STATUS" ]; then
     RAW=$(plan_status_raw "$plan" | cut -c1-40)
     [ -n "$RAW" ] && SEEN="read: '$RAW'" || SEEN="no status found"
-    PROBLEMS="${PROBLEMS}$plan has no recognisable status ($SEEN). The header line must read '> **Date:** ... **Status:** X' where X starts with exactly one of: Draft, Approved, In Progress, Paused, Complete, Superseded. Until it does, the plan hooks do not protect this plan. Fix the header, or tell the user. | "
+    PROBLEMS="${PROBLEMS}$NAME has no recognisable status ($SEEN). The header line must read '> **Date:** ... **Status:** X' where X starts with exactly one of: Draft, Approved, In Progress, Paused, Complete, Superseded. Until it does, the plan hooks do not protect this plan. Fix the header, or tell the user. | "
     continue
   fi
   case "$STATUS" in
@@ -61,9 +80,9 @@ for plan in "$PLANS_DIR"/*.md; do
   [ "$UNCHECKED" -gt 0 ] || continue
 
   if [ "$STATUS" = "Complete" ]; then
-    REASON="$plan is marked Complete but still has $UNCHECKED unchecked TODO item(s). A plan can only be Complete once every item is checked off (plan-writer step 8). You cannot edit or reopen a Complete plan. Stop and tell the user, so they can decide whether to reopen it (by editing its header by hand) or accept the unchecked items."
+    REASON="$NAME is marked Complete but still has $UNCHECKED unchecked TODO item(s). A plan can only be Complete once every item is checked off (plan-writer step 8). You cannot edit or reopen a Complete plan. Stop and tell the user, so they can decide whether to reopen it (by editing its header by hand) or accept the unchecked items."
   else
-    REASON="$plan still has $UNCHECKED unchecked TODO item(s) and is marked In Progress. Finish them, or if you're intentionally pausing, add a Decision log entry saying why, set the plan's Status to Paused, and then stop."
+    REASON="$NAME still has $UNCHECKED unchecked TODO item(s) and is marked In Progress. Finish them, or if you're intentionally pausing, add a Decision log entry saying why, set the plan's Status to Paused, and then stop."
   fi
 
   PROBLEMS="${PROBLEMS}${REASON} | "

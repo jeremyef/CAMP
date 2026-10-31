@@ -2,7 +2,7 @@
 # Usage: bash scripts/check-template-update.sh
 #
 # AGENTS.md session-start step 7: a weekly, best-effort check of whether the
-# CAMP template this project follows has moved on (DEC-012). Prints at most
+# CAMP template this project follows has moved on. Prints at most
 # one "Note:" line and always exits 0; any failure (no network, no
 # credentials, no .camp-version, missing tools) is silent.
 #

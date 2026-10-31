@@ -8,7 +8,8 @@ the second branch merges, whoever merges it, by hand, keeps both entries and
 gives its own the next free number, in the entry and in the closure notes
 that cite it. Commit messages already written keep the old number, so say so
 in the entry. Numbering continues across archive boundaries — an archived
-entry keeps its original ID forever.
+entry keeps its original ID forever. AGENTS.md's Feature-branch workflow
+points here for SESSIONS.md conflicts.
 
 ## Session boundary — what counts as "one session"
 One SESSIONS.md entry corresponds to exactly one `wrap-up` invocation,
@@ -42,7 +43,9 @@ tries to detect natural breakpoints on its own.
   closure vocabulary memory/CONTEXT-SCHEMA.md's "ID format" section
   defines (resolved / decided per DEC-NNN / deferred per DEC-NNN /
   merged into ITEM-MMM / split into ITEM-MMM, ITEM-NNN / dropped /
-  moved to [section] / re-minted as ITEM-MMM). This field exists
+  moved to [section] / re-minted as ITEM-MMM). Each line holds one item
+  and exactly one of these forms, with no other words on the line; the
+  memory ID check rejects anything else. This field exists
   specifically so an item's disappearance is never silent and never
   just implied by Summary or Next steps prose — always present in a
   `wrap-up` entry, even when "None", so its absence there is never
@@ -65,10 +68,26 @@ tries to detect natural breakpoints on its own.
   ID-based (not prose-based) Next-steps staleness check in
   skills/wrap-up/SKILL.md actually enforceable. A genuine one-off
   action with no CONTEXT.md counterpart stays plain prose, no prefix.
-  An entry written by `brief` (a MAJOR or MINOR revision) carries the
-  previous entry's Next steps forward, IDs and form unchanged, before
-  adding its own; it never drops an `ITEM-NNN` line (see the `brief`
+  An `ITEM-NNN` line uses the item line form
+  `- ITEM-NNN: <definition> Status: <status>` from
+  memory/CONTEXT-SCHEMA.md's "Item line" section, with the definition
+  copied word for word from the item's earlier appearances. An ID in
+  the previous entry's Next steps must, in this entry, still be in
+  Next steps, be open in CONTEXT.md, or be closed in Closed; the memory
+  ID check fails otherwise. An entry written by `brief` (a MAJOR or
+  MINOR revision) copies every line of the previous entry's Next steps
+  forward word for word, ITEM lines included, before adding its own;
+  it never rewords, drops or closes an `ITEM-NNN` line (see the `brief`
   skill).
+- Items to review — only in a `brief`-authored entry, and only when the
+  revision affects an open item (its definition may no longer match
+  the new scope, or part of its work moved elsewhere). Omitted
+  otherwise. One item: inline. Two or more: bulleted sub-list. Each
+  line is `ITEM-NNN: <how the revision affects it>`. `brief` cannot
+  change an item, so this is how it hands the change to `wrap-up`: the
+  next `wrap-up` acts on every line here (updates the status, or
+  closes the item and mints new IDs) and says what it did in its
+  Summary.
 - Context cap exception — omitted entirely if not used this session.
   Present only when this session's `wrap-up` took the one-time
   +5-line overflow exception defined in memory/CONTEXT-SCHEMA.md's
@@ -116,6 +135,7 @@ Files touched:
 
 Next steps:
 - ITEM-014: Review the wrap-up skill for the Next-steps staleness check.
+  Status: half done; the Open questions check is reviewed.
 - Save DECISIONS-SCHEMA.md as an artifact.
 
 ### Nothing to report on optional fields
@@ -128,10 +148,10 @@ Decisions: None
 Closed: None
 Next steps: None
 
-(Files touched and Context cap exception are omitted entirely when
-there's nothing to list — not written as "None". Closed and the other
-always-present fields are the opposite: always written, even as
-"None".)
+(Files touched, Items to review and Context cap exception are omitted
+entirely when there's nothing to list — not written as "None". Closed
+and the other always-present fields are the opposite: always written,
+even as "None".)
 
 Date used is the date `wrap-up` actually runs, not the date the
 session started — relevant for sessions that cross midnight.
@@ -171,7 +191,8 @@ Phase-boundary reset: the 3-session staleness count resets when a
 MAJOR brief version bump is detected (i.e., a new phase has started).
 An item that appeared in Next steps at the end of phase 1 and is not
 carried into phase 2 is not stale — it was consciously closed at the
-phase boundary. Only items that recur within the same phase count
+phase boundary, and an `ITEM-NNN` one still has its closure recorded in
+Closed. Only items that recur within the same phase count
 toward the staleness threshold.
 
 ## Archive

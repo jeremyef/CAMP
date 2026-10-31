@@ -81,7 +81,8 @@ my-project/
 │       └── memory-id-check.yml      ← flags duplicate or reused DEC-/SESS-/ITEM- IDs
 ├── scripts/
 │   ├── check-memory-ids.sh          ← the ID check the workflow runs; also runnable locally
-│   └── check-template-update.sh     ← the weekly "behind the template" check (session-start step 7)
+│   ├── check-template-update.sh     ← the weekly "behind the template" check (session-start step 7)
+│   └── check-branch-memory.sh       ← newer memory on other branches and missed wrap-ups (session-start pre-check, wrap-up)
 └── memory/
     ├── BRIEF.md                     ← filled by `brief` skill
     ├── BRIEF-TEMPLATE.md            ← schema reference

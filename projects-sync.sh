@@ -142,6 +142,8 @@ while IFS= read -r PROJECT || [ -n "$PROJECT" ]; do
             "$PROJECT/scripts/check-memory-ids.sh"
   sync_file "$TEMPLATE_DIR/scripts/check-template-update.sh" \
             "$PROJECT/scripts/check-template-update.sh"
+  sync_file "$TEMPLATE_DIR/scripts/check-branch-memory.sh" \
+            "$PROJECT/scripts/check-branch-memory.sh"
 
   if [ -f "$TEMPLATE_DIR/WORKFLOW.md" ]; then
     sync_file "$TEMPLATE_DIR/WORKFLOW.md" "$PROJECT/WORKFLOW.md"
@@ -174,100 +176,66 @@ while IFS= read -r PROJECT || [ -n "$PROJECT" ]; do
   sync_file "$TEMPLATE_DIR/.github/workflows/memory-id-check.yml" \
             "$PROJECT/.github/workflows/memory-id-check.yml"
 
-  patch_claude_immutability_hook() {
+  # Claude Code hook registrations in an existing settings.json. Rewrites the
+  # older form (`bash .claude/hooks/<name>.sh`, relative to the working
+  # directory, so it fails after a `cd`) to the ${CLAUDE_PROJECT_DIR} form for
+  # all four CAMP hooks, and adds the immutability and subagent policy hooks if
+  # they are missing. Other hooks the project registered are left alone.
+  patch_claude_hooks() {
     local settings="$PROJECT/.claude/settings.json"
     [ -f "$settings" ] || return 0
-    if $DRY_RUN; then
-        if ! python3 - "$settings" <<'PY' 2>/dev/null; then
-import json, sys
-path = sys.argv[1]
-with open(path) as f:
-    data = json.load(f)
-cmd = "bash .claude/hooks/plan-immutability-check.sh"
-for group in data.get("hooks", {}).get("PreToolUse", []):
-    for hook in group.get("hooks", []):
-        if hook.get("command") == cmd:
-            sys.exit(0)
-sys.exit(1)
-PY
-        echo "  [dry-run] would patch: $settings (add PreToolUse plan-immutability-check)"
-      fi
-      return 0
-    fi
-    python3 - "$settings" <<'PY'
+    local out
+    out=$(python3 - "$settings" "$DRY_RUN" <<'PY'
 import json, sys
 
-path = sys.argv[1]
+path, dry_run = sys.argv[1], sys.argv[2] == "true"
 with open(path) as f:
     data = json.load(f)
+
+def new(name):
+    return f'bash "${{CLAUDE_PROJECT_DIR}}/.claude/hooks/{name}.sh"'
 
 hooks = data.setdefault("hooks", {})
-pre = hooks.setdefault("PreToolUse", [])
-cmd = "bash .claude/hooks/plan-immutability-check.sh"
+notes = []
 
-for group in pre:
-    for hook in group.get("hooks", []):
-        if hook.get("command") == cmd:
-            sys.exit(0)
+for name in ("plan-immutability-check", "subagent-model-policy-check",
+             "plan-reminder", "plan-completion-check"):
+    old = f"bash .claude/hooks/{name}.sh"
+    for groups in hooks.values():
+        for group in groups:
+            for h in group.get("hooks", []):
+                if h.get("command") == old:
+                    h["command"] = new(name)
+                    notes.append(f"rewrite {name} to the CLAUDE_PROJECT_DIR form")
 
-pre.insert(0, {
-    "matcher": "Edit|Write|MultiEdit",
-    "hooks": [{"type": "command", "command": cmd}],
-})
+def present(event, cmd):
+    return any(h.get("command") == cmd
+               for group in hooks.get(event, [])
+               for h in group.get("hooks", []))
 
-with open(path, "w") as f:
-    json.dump(data, f, indent=2)
-    f.write("\n")
+for event, matcher, name, at_start in (
+        ("PreToolUse", "Edit|Write|MultiEdit", "plan-immutability-check", True),
+        ("PreToolUse", "Agent|Workflow", "subagent-model-policy-check", False)):
+    if present(event, new(name)):
+        continue
+    entry = {"matcher": matcher, "hooks": [{"type": "command", "command": new(name)}]}
+    arr = hooks.setdefault(event, [])
+    arr.insert(0, entry) if at_start else arr.append(entry)
+    notes.append(f"add {event} {name}")
+
+if notes and not dry_run:
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+print("; ".join(notes))
 PY
-    SYNC_TARGETS+=("$settings")
-  }
-
-  patch_subagent_model_policy_hook() {
-    local settings="$PROJECT/.claude/settings.json"
-    [ -f "$settings" ] || return 0
+) || return 0
+    [ -n "$out" ] || return 0
     if $DRY_RUN; then
-        if ! python3 - "$settings" <<'PY' 2>/dev/null; then
-import json, sys
-path = sys.argv[1]
-with open(path) as f:
-    data = json.load(f)
-cmd = "bash .claude/hooks/subagent-model-policy-check.sh"
-for group in data.get("hooks", {}).get("PreToolUse", []):
-    for hook in group.get("hooks", []):
-        if hook.get("command") == cmd:
-            sys.exit(0)
-sys.exit(1)
-PY
-        echo "  [dry-run] would patch: $settings (add PreToolUse subagent-model-policy-check)"
-      fi
-      return 0
+      echo "  [dry-run] would patch: $settings ($out)"
+    else
+      SYNC_TARGETS+=("$settings")
     fi
-    python3 - "$settings" <<'PY'
-import json, sys
-
-path = sys.argv[1]
-with open(path) as f:
-    data = json.load(f)
-
-hooks = data.setdefault("hooks", {})
-pre = hooks.setdefault("PreToolUse", [])
-cmd = "bash .claude/hooks/subagent-model-policy-check.sh"
-
-for group in pre:
-    for hook in group.get("hooks", []):
-        if hook.get("command") == cmd:
-            sys.exit(0)
-
-pre.append({
-    "matcher": "Agent|Workflow",
-    "hooks": [{"type": "command", "command": cmd}],
-})
-
-with open(path, "w") as f:
-    json.dump(data, f, indent=2)
-    f.write("\n")
-PY
-    SYNC_TARGETS+=("$settings")
   }
 
   # Write-if-absent: Claude Code hook registration
@@ -285,7 +253,7 @@ PY
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/plan-immutability-check.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-immutability-check.sh\""
           }
         ]
       },
@@ -294,7 +262,7 @@ PY
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/subagent-model-policy-check.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/subagent-model-policy-check.sh\""
           }
         ]
       }
@@ -305,7 +273,7 @@ PY
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/plan-reminder.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-reminder.sh\""
           }
         ]
       }
@@ -315,7 +283,7 @@ PY
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/plan-completion-check.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-completion-check.sh\""
           }
         ]
       }
@@ -326,8 +294,7 @@ JSON
       SYNC_TARGETS+=("$PROJECT/.claude/settings.json")
     fi
   else
-    patch_claude_immutability_hook
-    patch_subagent_model_policy_hook
+    patch_claude_hooks
   fi
 
   # Cursor: only if .cursor/ exists in the project
@@ -425,7 +392,7 @@ JSON
     fi
   fi
 
-  # Version marker (DEC-011): AGENTS.md's first line records the CAMP version,
+  # Version marker: AGENTS.md's first line records the CAMP version,
   # so it is written last, and only if every file above landed. Otherwise the
   # header would claim files this project never received.
   if [ "$ERRORS" -gt "$ERRORS_BEFORE" ]; then

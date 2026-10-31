@@ -191,6 +191,10 @@ git-detection rule; skip entirely if not):
   dirty files and do not auto-continue.
 - Stage only memory/DECISIONS.md (+ memory/DECISIONS-ARCHIVE/<file>
   if archiving ran this turn).
+- Memory ID check: where the project has it, run `bash
+  scripts/check-memory-ids.sh memory` before committing. If it fails, do
+  not commit: show its output, leave the entry written, and tell the user
+  what to fix. If the script is missing, say so and carry on.
 - Commit: `chore(memory): log decision [DEC-NNN]` where DEC-NNN is
   the ID of the entry just written — read from the entry itself,
   do not invent. Name the same paths in the commit (`git commit -m

@@ -110,6 +110,7 @@ REQUIRED_TEMPLATES=(
   ".github/workflows/memory-id-check.yml"
   "scripts/check-memory-ids.sh"
   "scripts/check-template-update.sh"
+  "scripts/check-branch-memory.sh"
 )
 
 MISSING=()
@@ -237,6 +238,8 @@ copy_if_absent "$TEMPLATE_DIR/.github/workflows/memory-id-check.yml" "./.github/
 copy_if_absent "$TEMPLATE_DIR/scripts/check-memory-ids.sh" "./scripts/check-memory-ids.sh"
 # The script AGENTS.md session-start step 7 runs for the weekly template check.
 copy_if_absent "$TEMPLATE_DIR/scripts/check-template-update.sh" "./scripts/check-template-update.sh"
+# The script the session-start branch memory pre-check and wrap-up run.
+copy_if_absent "$TEMPLATE_DIR/scripts/check-branch-memory.sh" "./scripts/check-branch-memory.sh"
 
 # ── Hook registration ──────────────────────────────────────────────────────
 # If settings.json / hooks.json don't exist yet, write them fresh (as
@@ -247,7 +250,7 @@ copy_if_absent "$TEMPLATE_DIR/scripts/check-template-update.sh" "./scripts/check
 patch_claude_settings_hook() {
   local event="$1" matcher="$2" cmd="$3" mode="$4"
   python3 - .claude/settings.json "$event" "$matcher" "$cmd" "$mode" <<'PY'
-import json, sys
+import json, re, sys
 
 path, event, matcher, cmd, mode = sys.argv[1:6]
 with open(path) as f:
@@ -256,11 +259,28 @@ with open(path) as f:
 hooks = data.setdefault("hooks", {})
 arr = hooks.setdefault(event, [])
 
+# Older CAMP versions registered the hook relative to the working directory
+# (`bash .claude/hooks/<name>.sh`), which fails after a `cd`. Rewrite that form
+# in place, in any event, rather than adding a second entry beside it.
+name = re.search(r"/\.claude/hooks/([^/\"]+)\.sh", cmd).group(1)
+old = f"bash .claude/hooks/{name}.sh"
+changed = False
+for groups in hooks.values():
+    for group in groups:
+        for h in group.get("hooks", []):
+            if h.get("command") == old:
+                h["command"] = cmd
+                changed = True
+
 found = any(
     h.get("command") == cmd
     for group in arr
     for h in group.get("hooks", [])
 )
+if changed and found:
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
 if not found:
     entry = {"hooks": [{"type": "command", "command": cmd}]}
     if matcher:
@@ -285,7 +305,7 @@ if [ ! -f .claude/settings.json ]; then
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/plan-immutability-check.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-immutability-check.sh\""
           }
         ]
       },
@@ -294,7 +314,7 @@ if [ ! -f .claude/settings.json ]; then
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/subagent-model-policy-check.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/subagent-model-policy-check.sh\""
           }
         ]
       }
@@ -305,7 +325,7 @@ if [ ! -f .claude/settings.json ]; then
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/plan-reminder.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-reminder.sh\""
           }
         ]
       }
@@ -315,7 +335,7 @@ if [ ! -f .claude/settings.json ]; then
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/plan-completion-check.sh"
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-completion-check.sh\""
           }
         ]
       }
@@ -325,10 +345,10 @@ if [ ! -f .claude/settings.json ]; then
 JSON
   TOUCHED+=(".claude/settings.json")
 else
-  patch_claude_settings_hook "PreToolUse"  "Edit|Write|MultiEdit" "bash .claude/hooks/plan-immutability-check.sh"     prepend
-  patch_claude_settings_hook "PreToolUse"  "Agent|Workflow"       "bash .claude/hooks/subagent-model-policy-check.sh" append
-  patch_claude_settings_hook "PostToolUse" "Edit|Write|MultiEdit" "bash .claude/hooks/plan-reminder.sh"               append
-  patch_claude_settings_hook "Stop"        ""                     "bash .claude/hooks/plan-completion-check.sh"       append
+  patch_claude_settings_hook "PreToolUse"  "Edit|Write|MultiEdit" 'bash "${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-immutability-check.sh"'     prepend
+  patch_claude_settings_hook "PreToolUse"  "Agent|Workflow"       'bash "${CLAUDE_PROJECT_DIR}/.claude/hooks/subagent-model-policy-check.sh"' append
+  patch_claude_settings_hook "PostToolUse" "Edit|Write|MultiEdit" 'bash "${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-reminder.sh"'               append
+  patch_claude_settings_hook "Stop"        ""                     'bash "${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-completion-check.sh"'       append
   TOUCHED+=(".claude/settings.json")
   PATCHED+=(".claude/settings.json")
 fi
