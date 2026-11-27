@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse — blocks edits to plan files whose header status is Complete or
+# PreToolUse: blocks edits to plan files whose header status is Complete or
 # Superseded. Both are terminal: any follow-on work requires a new plan file,
 # and only the user may reopen one.
 
@@ -31,7 +31,7 @@ esac
 
 # Claude Code passes absolute file paths, so this hook needs no project root
 # and works from any working directory.
-# Extract all file_path values — MultiEdit carries one per edit in the array
+# Extract all file_path values: MultiEdit carries one per edit in the array
 while IFS= read -r FILE_PATH; do
   [ -n "$FILE_PATH" ] || continue
 

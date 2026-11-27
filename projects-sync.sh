@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# projects-sync.sh — push skills, protocol files, and hooks from this template
+# projects-sync.sh: push skills, protocol files, and hooks from this template
 # to all registered projects. Auto-commits synced files in each project unless
 # --no-commit is passed.
 #
@@ -75,7 +75,7 @@ SYNC_TARGETS=()
 CHANGED=0
 VERSION_WARNINGS=0
 
-# sync_file — copy src to dst. Appends dst to SYNC_TARGETS on write.
+# sync_file: copy src to dst. Appends dst to SYNC_TARGETS on write.
 # Increments ERRORS (not SYNCED) if src is missing, and CHANGED if dst
 # differs from src (or does not exist yet).
 sync_file() {
@@ -101,7 +101,7 @@ sync_file() {
   SYNC_TARGETS+=("$dst")
 }
 
-# camp_version — print the CAMP version (vX.Y.Z or vX.Y.Z-dev) from the first
+# camp_version: print the CAMP version (vX.Y.Z or vX.Y.Z-dev) from the first
 # line of an AGENTS.md, or nothing if the file is missing or its header is in
 # an older format such as "CAMP v1.2". Matches only from "CAMP v" on, so the
 # characters before it do not matter.
@@ -152,8 +152,10 @@ while IFS= read -r PROJECT || [ -n "$PROJECT" ]; do
   for skill in "${SKILLS[@]}"; do
     src="$TEMPLATE_DIR/skills/$skill/SKILL.md"
     sync_file "$src" "$PROJECT/.claude/skills/$skill/SKILL.md"
-    sync_file "$src" "$PROJECT/.cursor/skills/$skill/SKILL.md"
   done
+  # wrap-up's branch-only procedures, read at the steps that point to them
+  sync_file "$TEMPLATE_DIR/skills/wrap-up/branch-procedures.md" \
+            "$PROJECT/.claude/skills/wrap-up/branch-procedures.md"
 
   # Sync plan-writer hook scripts (Claude Code)
   $DRY_RUN || mkdir -p "$PROJECT/.claude/hooks"
@@ -165,7 +167,7 @@ while IFS= read -r PROJECT || [ -n "$PROJECT" ]; do
     fi
   done
 
-  # Sync subagent-model-policy hook (Claude Code only — no Cursor equivalent)
+  # Sync subagent-model-policy hook
   sync_file "$TEMPLATE_DIR/hooks/claude/subagent-model-policy-check.sh" \
             "$PROJECT/.claude/hooks/subagent-model-policy-check.sh"
   if ! $DRY_RUN && [ -f "$PROJECT/.claude/hooks/subagent-model-policy-check.sh" ]; then
@@ -297,101 +299,6 @@ JSON
     patch_claude_hooks
   fi
 
-  # Cursor: only if .cursor/ exists in the project
-  if [ -d "$PROJECT/.cursor" ]; then
-    $DRY_RUN || mkdir -p "$PROJECT/.cursor/hooks"
-    for hook in plan-reminder plan-completion-check plan-immutability-check; do
-      sync_file "$TEMPLATE_DIR/skills/plan-writer/hooks/cursor/$hook.sh" \
-                "$PROJECT/.cursor/hooks/$hook.sh"
-      if ! $DRY_RUN && [ -f "$PROJECT/.cursor/hooks/$hook.sh" ]; then
-        chmod +x "$PROJECT/.cursor/hooks/$hook.sh"
-      fi
-    done
-
-    patch_cursor_immutability_hook() {
-      local hooks_json="$PROJECT/.cursor/hooks.json"
-      [ -f "$hooks_json" ] || return 0
-      if $DRY_RUN; then
-        if ! python3 - "$hooks_json" <<'PY' 2>/dev/null; then
-import json, sys
-path = sys.argv[1]
-with open(path) as f:
-    data = json.load(f)
-cmd = ".cursor/hooks/plan-immutability-check.sh"
-for hook in data.get("hooks", {}).get("preToolUse", []):
-    if hook.get("command") == cmd:
-        sys.exit(0)
-sys.exit(1)
-PY
-          echo "  [dry-run] would patch: $hooks_json (add preToolUse plan-immutability-check)"
-        fi
-        return 0
-      fi
-      python3 - "$hooks_json" <<'PY'
-import json, sys
-
-path = sys.argv[1]
-with open(path) as f:
-    data = json.load(f)
-
-hooks = data.setdefault("hooks", {})
-pre = hooks.setdefault("preToolUse", [])
-cmd = ".cursor/hooks/plan-immutability-check.sh"
-
-for hook in pre:
-    if hook.get("command") == cmd:
-        sys.exit(0)
-
-pre.insert(0, {
-    "matcher": "Write|StrReplace|Delete",
-    "command": cmd,
-})
-
-with open(path, "w") as f:
-    json.dump(data, f, indent=2)
-    f.write("\n")
-PY
-      SYNC_TARGETS+=("$hooks_json")
-    }
-
-    # Write-if-absent: Cursor hook registration
-    if [ ! -f "$PROJECT/.cursor/hooks.json" ]; then
-      if $DRY_RUN; then
-        echo "  [dry-run] would create: $PROJECT/.cursor/hooks.json"
-      else
-        echo "  creating: $PROJECT/.cursor/hooks.json"
-        cat > "$PROJECT/.cursor/hooks.json" << 'JSON'
-{
-  "version": 1,
-  "hooks": {
-    "preToolUse": [
-      {
-        "matcher": "Write|StrReplace|Delete",
-        "command": ".cursor/hooks/plan-immutability-check.sh"
-      }
-    ],
-    "postToolUse": [
-      {
-        "matcher": "Write|StrReplace",
-        "command": ".cursor/hooks/plan-reminder.sh"
-      }
-    ],
-    "stop": [
-      {
-        "command": ".cursor/hooks/plan-completion-check.sh",
-        "loop_limit": null
-      }
-    ]
-  }
-}
-JSON
-        SYNC_TARGETS+=("$PROJECT/.cursor/hooks.json")
-      fi
-    else
-      patch_cursor_immutability_hook
-    fi
-  fi
-
   # Version marker: AGENTS.md's first line records the CAMP version,
   # so it is written last, and only if every file above landed. Otherwise the
   # header would claim files this project never received.
@@ -413,9 +320,9 @@ JSON
 
   # Refresh .camp-version's synced_commit/synced_at to this template's
   # current HEAD. last_checked_at is preserved as-is (or set to today if
-  # the file didn't exist yet) — it tracks AGENTS.md's own weekly check
+  # the file didn't exist yet): it tracks AGENTS.md's own weekly check
   # cadence and isn't reset just because a sync happened. This file is
-  # local/gitignored (see project-init.sh) — never added to SYNC_TARGETS,
+  # local/gitignored (see project-init.sh); never added to SYNC_TARGETS,
   # never staged or committed.
   TEMPLATE_REMOTE="$(git -C "$TEMPLATE_DIR" remote get-url origin 2>/dev/null || true)"
   TEMPLATE_COMMIT="$(git -C "$TEMPLATE_DIR" rev-parse --short HEAD 2>/dev/null || true)"
@@ -442,7 +349,7 @@ synced_commit: $TEMPLATE_COMMIT
 synced_at: $TODAY
 last_checked_at: $LAST_CHECKED"
   # Only record this source when it is the template the project already
-  # tracks. A sync from another clone (such as camp-dev) would write a commit
+  # tracks. A sync from another clone (such as a development clone) would write a commit
   # that is never on the template's main, and AGENTS.md step 7 would then
   # report "behind the template" forever.
   if [ -f "$CAMP_VERSION_FILE" ] && [ "$KNOWN_REMOTE" != "$TEMPLATE_REMOTE" ]; then
@@ -463,11 +370,8 @@ last_checked_at: $LAST_CHECKED"
   unset LAST_CHECKED KNOWN_REMOTE KNOWN_BRANCH TEMPLATE_BRANCH
 
   # Ensure the plan-reminder hook's dedupe-marker dirs are gitignored.
-  # Append-only, like project-init.sh's gitignore step — never overwrite.
+  # Append-only, like project-init.sh's gitignore step; never overwrite.
   GITIGNORE_LINES=(".camp-version" ".claude/.reminders/")
-  if [ -d "$PROJECT/.cursor" ]; then
-    GITIGNORE_LINES+=(".cursor/.reminders/")
-  fi
   if $DRY_RUN; then
     for line in "${GITIGNORE_LINES[@]}"; do
       if [ ! -f "$PROJECT/.gitignore" ] || ! grep -qxF "$line" "$PROJECT/.gitignore" 2>/dev/null; then
@@ -507,9 +411,9 @@ done < <(if [ -n "$ONLY" ]; then printf '%s\n' "$ONLY"; else cat "$REGISTRY"; fi
 
 echo ""
 if $DRY_RUN; then
-  echo "Dry run complete — $SYNCED project(s) checked, $ERRORS error(s)."
+  echo "Dry run complete: $SYNCED project(s) checked, $ERRORS error(s)."
 else
-  echo "Sync complete — $SYNCED project(s) updated, $ERRORS error(s)."
+  echo "Sync complete: $SYNCED project(s) updated, $ERRORS error(s)."
 fi
 if [ "$VERSION_WARNINGS" -gt 0 ]; then
   echo "$VERSION_WARNINGS project(s) received changed files without a CAMP version change (see warnings above)."

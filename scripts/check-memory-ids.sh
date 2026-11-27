@@ -192,7 +192,8 @@ context_items() {
     /^## / { insec = ($0 ~ /^## Active blockers/ || $0 ~ /^## Open questions/); if (insec) seen = 1; next }
     insec && $0 ~ ("^- " id ":") { match($0, id); print substr($0, RSTART, RLENGTH); next }
     insec && $0 ~ ("^[[:space:]]*[-*+][[:space:]]+[*_]*" id) { printf "BAD\t%d\t%s\n", FNR, $0 }
-    END { if (!seen) printf "::warning file=%s::no \"## Active blockers\" or \"## Open questions\" section found, ITEM checks have nothing to read\n", file > "/dev/stderr" }
+    FNR == 1 && /^# See memory\/CONTEXT-SCHEMA\.md/ { stub = 1 }
+    END { if (!seen && !stub) printf "::warning file=%s::no \"## Active blockers\" or \"## Open questions\" section found, ITEM checks have nothing to read\n", file > "/dev/stderr" }
   ' "$1"
 }
 

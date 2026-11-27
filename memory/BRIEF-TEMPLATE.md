@@ -1,4 +1,4 @@
-# BRIEF.md — Template & Section Menu
+# BRIEF.md: Template & Section Menu
 
 ---
 
@@ -11,7 +11,7 @@ this format:
 
 Followed by the agreed sections in order. Section headers use `##`.
 Core sections always appear. Optional sections appear only when
-confirmed — see "Optional sections" below.
+confirmed: see "Optional sections" below.
 
 ---
 
@@ -19,7 +19,7 @@ confirmed — see "Optional sections" below.
 
 ### Purpose
 One to three sentences. What this project is trying to achieve,
-expressed as a measurable result — not an activity.
+expressed as a measurable result: not an activity.
 
 ### Scope
 Two required subsections, both must be present:
@@ -34,15 +34,15 @@ Neither subsection is acceptable without the other. See
 "Per-section quality bar" for the pushback rule.
 
 ### Success criteria
-How you'll know this is working — a number, a binary outcome, or a
+How you'll know this is working: a number, a binary outcome, or a
 date. If success genuinely cannot be defined yet (early-stage
-exploratory project), write "To be defined — current stage is
+exploratory project), write "To be defined: current stage is
 exploratory." This is the only acceptable escape; do not accept
 vague sentiment ("it should feel better") as a substitute.
 
 ### Constraints / non-negotiables
 Hard limits that cannot be revisited without a rebrief. If nothing
-is genuinely non-negotiable yet, write "None identified yet" — do not
+is genuinely non-negotiable yet, write "None identified yet"; do not
 invent constraints to fill the section.
 
 ### Notes
@@ -55,20 +55,20 @@ elsewhere. May be left empty.
 Before drafting, `brief` proposes which optional sections apply and
 states a one-line reason for each, then waits for explicit confirmation
 before writing anything. Do not silently include or omit optional
-sections — the list must be visible and agreed before drafting starts.
+sections: the list must be visible and agreed before drafting starts.
 
 Available optional sections:
-- Stakeholder map — relevant when more than one person's preferences
+- Stakeholder map: relevant when more than one person's preferences
   materially affect the outcome. Format: name/role per line, one line
   each, brief note on their stake. Free-form beyond that.
-- Tech stack / platform — relevant for software projects with real
+- Tech stack / platform: relevant for software projects with real
   technology choices to make explicit. List chosen tools/platforms and
   a brief reason for each choice.
-- Timeline / milestones — relevant only when real external deadlines
+- Timeline / milestones: relevant only when real external deadlines
   exist. Skip for open-ended or personal projects. Format: date and
   milestone description, one per line.
 
-This menu is not exhaustive — `brief` may propose a section not
+This menu is not exhaustive: `brief` may propose a section not
 listed here if a project genuinely calls for it, using the same
 propose-then-confirm rule.
 
@@ -86,39 +86,39 @@ branch rules in AGENTS.md), `Branches: off` (work on the current branch),
 
 ## Per-section quality bar
 
-**Purpose — gated.**
+**Purpose: gated.**
 Reject answers that describe activity rather than a result. Push
 back once if the answer only describes what will be built ("a tool
 that helps with X") rather than what will be achieved ("reduce X to
 near-zero, currently N/month"). If the second answer still fails,
-do not loop — ask the user explicitly: "Would you like to move on
+do not loop: ask the user explicitly: "Would you like to move on
 with the current answer, or try once more?" Accept whichever they
 choose. Never loop more than twice total without explicit user
 direction.
 
-**Scope — gated.**
+**Scope: gated.**
 Both "In" and "Out" subsections are required. Do not accept one
 without the other. If the user provides only "In," ask specifically
-for "Out" before moving on — this is the section most likely to
+for "Out" before moving on: this is the section most likely to
 prevent scope creep, and it's the one most commonly skipped. Apply
 the same two-attempt-then-ask rule as Purpose if needed.
 
-**Success criteria — gated, lighter touch.**
+**Success criteria: gated, lighter touch.**
 Must be specific enough to check against later: a number, a binary
-outcome, or a date. The escape clause ("To be defined — current
-stage is exploratory") is valid — accept it without pushback if
+outcome, or a date. The escape clause ("To be defined: current
+stage is exploratory") is valid: accept it without pushback if
 offered. Push back only on pure sentiment ("it should feel better").
 Apply the two-attempt-then-ask rule if needed.
 
-**Constraints / non-negotiables — gated, lighter touch.**
+**Constraints / non-negotiables: gated, lighter touch.**
 Must name an actual hard limit, not a preference. "None identified
-yet" is a valid answer — accept it without pushback. Push back only
+yet" is a valid answer: accept it without pushback. Push back only
 if an answer describes a preference rather than a genuine constraint.
 
-**Notes — ungated.**
+**Notes: ungated.**
 No quality bar. Accept any answer, including silence.
 
-**Optional sections — ungated by default.**
+**Optional sections: ungated by default.**
 Accept the first answer as given. Apply light scrutiny only if the
 project stakes clearly warrant it.
 
@@ -127,7 +127,7 @@ project stakes clearly warrant it.
 ## Phases
 
 A phase is a stretch of work toward one goal, the goal stated in
-Purpose and its "Done when". A new phase starts when the project takes
+Purpose; it is done when the Success criteria are met. A new phase starts when the project takes
 on a different goal, because the previous one is done or abandoned.
 Adding, removing or adjusting work toward the same goal stays in the
 same phase, however large the change.
@@ -168,12 +168,12 @@ PATCH bumps: commit only, no tag.
 ## Assembly
 `brief` does not write any section to BRIEF.md until every gated
 section in the agreed list has passed its quality bar (or the
-explicit user override has been accepted). This is all-or-nothing —
-no partial BRIEF.md is ever saved, per AGENTS.md's write discipline.
+explicit user override has been accepted). This is all-or-nothing;
+no partial BRIEF.md is ever saved, per AGENTS.md (all skill writes are atomic).
 
 ---
 
-## Example — non-coding project brief (minimal)
+## Example: non-coding project brief (minimal)
 
 # BRIEF.md — v1.0.0 (2026-06-21)
 
@@ -197,7 +197,7 @@ Missed handoffs drop to 0-1 per month within two full rotation
 cycles of the new system being live.
 
 ## Constraints / non-negotiables
-Must work without a new login — pull from the existing team calendar.
+Must work without a new login: pull from the existing team calendar.
 
 ## Notes
 Current spreadsheet is owned by ops. Will need their sign-off before
@@ -205,7 +205,7 @@ deprecating it.
 
 ---
 
-## Example — software project brief (with optional sections)
+## Example: software project brief (with optional sections)
 
 # BRIEF.md — v1.1.0 (2026-07-15)
 
@@ -231,7 +231,7 @@ manual steps. Error rate drops to 0 for two consecutive billing
 cycles.
 
 ## Constraints / non-negotiables
-Must use the existing Postgres database — no data migration.
+Must use the existing Postgres database: no data migration.
 Reports must match the current PDF format exactly (finance has
 regulatory obligations tied to the current layout).
 
@@ -246,4 +246,4 @@ regulatory obligations tied to the current layout).
 - 2026-09-01: fully deployed, old CSV process deprecated.
 
 ## Notes
-Finance team lead is Jamie — cc on all test reports during QA.
+Finance team lead is Jamie: cc on all test reports during QA.

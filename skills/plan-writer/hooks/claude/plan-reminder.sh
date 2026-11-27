@@ -11,10 +11,11 @@
 # this edit isn't touching the plans/memory/.claude directories ->
 # nudge that real implementation work looks like it's starting and
 # Status should probably move Approved -> In Progress for whichever
-# plan this relates to (plan-writer step 8). Deliberately asks the
-# agent to confirm with the user rather than flipping Status itself --
-# this is a heuristic guess, not a certainty, and a wrong guess written
-# to the plan file is trusted as fact by other hooks/checks afterward.
+# plan this relates to (plan-writer step 8). The hook only reminds: the
+# path test is a heuristic, so the agent, which knows what the edit is
+# for, decides whether it is implementation work for an approved plan
+# and, if so, sets that plan In Progress itself. The user already
+# approved the plan, so no further question is asked.
 # Fires once per distinct set of Approved plans per session (tracked via
 # a marker file) so it doesn't nag on every single edit, but does
 # re-fire if the set of Approved plans changes mid-session.
@@ -116,4 +117,4 @@ for plan in "${APPROVED[@]}"; do
   LIST="${LIST}${plan#"$ROOT"/} (\"${TITLE}\"); "
 done
 
-json_context "This edit is outside the plans/memory directories, and these plans are Approved but not yet In Progress: ${LIST}If this edit is implementation work for one of them, ask the user whether to mark that specific plan In Progress -- don't update its Status line without confirming."
+json_context "This edit is outside the plans/memory directories, and these plans are Approved but not yet In Progress: ${LIST}If this edit is implementation work for one of them, set that plan's Status to In Progress now (plan-writer step 8); if it is not, ignore this reminder."

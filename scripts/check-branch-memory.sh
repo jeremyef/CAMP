@@ -42,7 +42,7 @@ WRAP=(memory/SESSIONS.md memory/SESSIONS-ARCHIVE/)
 limit() { if command -v timeout >/dev/null 2>&1; then timeout 10 "$@"; else "$@"; fi; }
 
 # names <git log range args...>: the memory commits in the range, by the IDs
-# in their subjects ("SESS-014, DEC-016, brief v5.1.0"), or a count when none
+# in their subjects ("SESS-012, DEC-004, brief v1.2.0"), or a count when none
 # carries an ID.
 names() {
   local subjects list n
@@ -113,7 +113,25 @@ main() {
   [ -n "$REMOTE" ] && DEFREF="$REMOTE/$DEFAULT"
   git rev-parse -q --verify "$DEFREF" >/dev/null || return 0
 
-  local list up
+  local list up state="" merged_note=""
+
+  # (0) This branch is already merged: say so first, so no work
+  # starts on a branch whose commits will never reach the default branch.
+  # gh is asked when installed and the remote is on GitHub (it also sees
+  # squash and rebase merges); otherwise git containment is the signal.
+  if [ "$BRANCH" != "$DEFAULT" ]; then
+    if [ -n "$REMOTE" ] && command -v gh >/dev/null 2>&1 &&
+       git remote get-url "$REMOTE" 2>/dev/null | grep -q 'github\.com'; then
+      state="$(limit gh pr view --json state -q .state 2>/dev/null)"
+    fi
+    if [ "$state" = "MERGED" ]; then
+      echo "Note: this branch's pull request is merged. Switch to $DEFAULT before working: git switch $DEFAULT && git pull --no-rebase"
+      merged_note=1
+    elif merged HEAD; then
+      echo "Note: this branch is already in $DEFAULT (merged, or new with no commits of its own). If it is merged, switch to $DEFAULT before working: git switch $DEFAULT && git pull --no-rebase"
+      merged_note=1
+    fi
+  fi
 
   # (1) The default branch has memory this checkout lacks.
   if [ "$BRANCH" != "$DEFREF" ]; then
@@ -121,6 +139,10 @@ main() {
     if [ -n "$list" ]; then
       if [ "$BRANCH" = "$DEFAULT" ]; then
         echo "Note: $DEFREF has memory this checkout lacks ($list). Pull it in first: git pull --no-rebase $REMOTE $DEFAULT"
+      elif [ -n "$merged_note" ]; then
+        # Already merged (note 0): merging the default branch in would make
+        # it look unmerged to the merged-branch check, so do not suggest it.
+        echo "Note: $DEFREF has memory this branch lacks ($list); the switch above brings it in."
       else
         echo "Note: $DEFREF has memory this branch lacks ($list). Merge it in first: git merge --no-edit $DEFREF"
       fi
