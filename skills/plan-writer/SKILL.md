@@ -87,6 +87,12 @@ cross-referenced at a glance.>
 
 A TODO item should be one independently completable unit of work, typically one file or one cohesive change, not a single line of code. As a rough guide, most features land around 4-8 steps; if you're past ~12, the steps are probably too fine-grained (don't give "add import statement" its own line), and if a multi-file change has only 1-2 steps, they're probably too broad to actually track progress against.
 
+When the work reaches the default branch through a pull request, every TODO item must be doable before that pull request merges. The list ends at "ready to merge".
+- In the plan: the work, reviews, and fixes from review.
+- Not in the plan: the merge, deploys, checks after a deploy, data resets on a hosted environment, and anything waiting on the user's timing. These go in a follow-on plan written after the merge when they involve design choices, otherwise in an open item at `wrap-up`.
+
+Work done directly on the default branch has no merge to wait for, so its plan may include deploy steps.
+
 Keep the "Why" section honest and specific rather than generic: "uses a sliding-window counter in Redis because the existing rate-limit middleware already depends on Redis being up" is useful; "implements rate limiting" is not.
 
 ### 3. Surface it in chat too
@@ -167,7 +173,9 @@ Move `Status:` at these exact points, not on a guess:
 - **Complete**: only once every TODO item is checked off (the stop hook
   blocks a Complete plan that still has unchecked items) AND you have made
   every other edit you intend to make to this plan file (Decision log
-  entries, Files affected corrections, TODO wording fixes).
+  entries, Files affected corrections, TODO wording fixes). With a pull
+  request, set Complete and commit the plan before asking the user to
+  merge.
 - **Superseded**: the plan is closed without all its TODOs done because its
   work was replaced or re-planned elsewhere. Ask the user to confirm
   before setting it; never set it on your own judgement. Before setting it,
