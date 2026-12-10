@@ -1,4 +1,4 @@
-# AGENTS.md — CAMP v2.0.0-dev (2026-10-18)
+# AGENTS.md — CAMP v2.0.0 (2026-12-09)
 <!-- CAMP: Context And Memory Protocol -->
 <!-- CLAUDE.md is a symlink to this file -->
 <!-- For a plain-language overview of CAMP, see HOW-TO-USE.md -->

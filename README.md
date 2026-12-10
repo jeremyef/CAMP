@@ -310,6 +310,13 @@ CONTEXT.md, the DECISIONS.md index, and the last three SESSIONS.md entries
 before responding to anything: "where were we?" is answered before you
 ask.
 
+In a long session, Claude Code may compact the conversation (replace it
+with a summary). A summary keeps what was done but tends to lose how CAMP
+says to do it: branch rules, closing plans, which skill writes which memory
+file. After a compaction, ask the agent to re-read `AGENTS.md` in full
+before carrying on. AGENTS.md already treats drift in a long thread as a
+cue to re-run session start; compaction is the clearest case of it.
+
 ---
 
 ## Keeping projects in sync
@@ -376,14 +383,10 @@ Version-bump warnings are only warnings and do not change the exit status.
 > `memory/` folder) and does not need it to be registered. It combines with
 > `--dry-run` and `--no-commit`.
 
-### Upgrading to v2.0.0: Cursor support removed
+### Upgrading
 
-v2.0.0 drops Cursor support. `project-init.sh` no longer scaffolds
-`.cursor/`, `--cursor` is rejected, and `projects-sync.sh` no longer
-updates the Cursor hooks, skill copies or `.cursor/hooks.json`. A project's
-existing `.cursor/` folder, and any `.cursor` lines in its `.gitignore`, are
-left exactly as they are: nothing is deleted. The folder no longer receives
-updates, so you can delete it. Using Cursor as an editor is unaffected.
+`CHANGELOG.md` lists what changed in each release and what an existing
+project needs to do. Read the entry for the new version before you sync.
 
 ### Release channels
 
@@ -419,6 +422,9 @@ to the day of the change:
 - **MINOR** for new rules, files or checks that need no action from a
   project.
 - **PATCH** for wording only.
+
+With each release, add an entry to `CHANGELOG.md`: what changed, and what
+an existing project has to do.
 
 A development clone of the template carries a `-dev` suffix (for example
 `v2.0.0-dev`) between releases, so a project synced from it is not
