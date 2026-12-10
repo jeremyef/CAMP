@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# PreToolUse — blocks Agent/Workflow calls that don't set an explicit
-# low-cost model (Agent) or explicit model+effort per agent() call
-# (Workflow), per CLAUDE.md's subagent-model-policy.
+# PreToolUse: blocks Agent/Workflow calls that don't set an explicit,
+# allowed model (Agent) or explicit model+effort per agent() call
+# (Workflow), per CLAUDE.md's subagent-model-policy. Opus is allowed when
+# named explicitly; asking the user first is the policy's rule, not this
+# hook's. A missing model (which inherits the session's) is blocked.
 #
 # Fails CLOSED: anything it can't statically verify (model/effort passed
 # via a variable instead of a literal) is treated as missing and blocked,
@@ -12,7 +14,7 @@ INPUT=$(cat)
 python3 - "$INPUT" <<'PY'
 import json, re, sys
 
-ALLOWED_MODELS = {"sonnet", "haiku"}
+ALLOWED_MODELS = {"sonnet", "haiku", "opus"}
 ALLOWED_EFFORTS = {"low", "medium"}
 
 try:
@@ -31,10 +33,10 @@ if tool == "Agent":
     model = tool_input.get("model")
     if model not in ALLOWED_MODELS:
         block(
-            "Agent call is missing an explicit low-cost `model` "
+            "Agent call is missing an explicit, allowed `model` "
             f"(must be one of: {', '.join(sorted(ALLOWED_MODELS))}). "
             "Per CLAUDE.md's subagent-model-policy, every Agent call must "
-            "set model explicitly — the default inherits the session "
+            "set model explicitly: the default inherits the session "
             "model, which may exceed the policy."
         )
     sys.exit(0)
@@ -42,7 +44,7 @@ if tool == "Agent":
 if tool == "Workflow":
     script = tool_input.get("script") or ""
     if not script:
-        sys.exit(0)  # named/scriptPath workflows — nothing to statically check here
+        sys.exit(0)  # named/scriptPath workflows; nothing to statically check here
 
     violations = []
     for m in re.finditer(r"\bagent\s*\(", script):
@@ -62,8 +64,8 @@ if tool == "Workflow":
 
     if violations:
         block(
-            "Workflow script has agent() call(s) that don't verify as "
-            "low-cost per CLAUDE.md's subagent-model-policy:\n"
+            "Workflow script has agent() call(s) that don't verify "
+            "against CLAUDE.md's subagent-model-policy:\n"
             + "\n".join(f"  - {v}" for v in violations)
             + "\nSet model and effort as literal strings on every agent() "
               "call, e.g. {model: 'sonnet', effort: 'low'}. If they're "

@@ -11,34 +11,73 @@
 # this edit isn't touching the plans/memory/.claude directories ->
 # nudge that real implementation work looks like it's starting and
 # Status should probably move Approved -> In Progress for whichever
-# plan this relates to (plan-writer step 8). Deliberately asks the
-# agent to confirm with the user rather than flipping Status itself --
-# this is a heuristic guess, not a certainty, and a wrong guess written
-# to the plan file is trusted as fact by other hooks/checks afterward.
+# plan this relates to (plan-writer step 8). The hook only reminds: the
+# path test is a heuristic, so the agent, which knows what the edit is
+# for, decides whether it is implementation work for an approved plan
+# and, if so, sets that plan In Progress itself. The user already
+# approved the plan, so no further question is asked.
 # Fires once per distinct set of Approved plans per session (tracked via
 # a marker file) so it doesn't nag on every single edit, but does
 # re-fire if the set of Approved plans changes mid-session.
 
 INPUT=$(cat)
 
-PLANS_DIR=".claude/plans"
+# Emit the JSON through json.dumps so quotes, backslashes and control
+# characters in plan names, titles or paths can never break the output.
+json_context() {
+  python3 -c 'import json,sys; print(json.dumps({"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":sys.argv[1]}}))' "$1"
+}
+
+# The plan's status lives in its header line only (`> **Date:** ... **Status:** X`).
+# Read that line, never the whole file, so a plan that merely quotes a status
+# string in its body is not mistaken for having that status.
+plan_status_raw() {
+  grep -m1 -E '^> \*\*Date:\*\*' "$1" 2>/dev/null | sed -nE 's/.*\*\*Status:\*\* *//p' | sed -E 's/[[:space:]]+$//'
+}
+# The recognised status is the leading word: one of the six values, followed
+# by end of line or a non-letter. A short trailing note is tolerated.
+plan_status() {
+  plan_status_raw "$1" | sed -nE 's/^(Draft|Approved|In Progress|Paused|Complete|Superseded)([^A-Za-z].*)?$/\1/p'
+}
+
+# The project's root, found from the hook input's cwd so a `cd` into a
+# subfolder or a linked worktree still reads the right plans: the git root of
+# cwd, else $CLAUDE_PROJECT_DIR (where the session started), else the current
+# directory.
+project_root() {
+  local cwd root
+  cwd=$(python3 -c 'import json,sys
+try: print(json.loads(sys.argv[1]).get("cwd") or "")
+except Exception: print("")' "$INPUT" 2>/dev/null)
+  if [ -n "$cwd" ] && [ -d "$cwd" ]; then
+    root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
+  fi
+  [ -n "$root" ] || root="${CLAUDE_PROJECT_DIR:-}"
+  [ -n "$root" ] || root=$(pwd)
+  printf '%s\n' "$root"
+}
+
+ROOT=$(project_root)
+PLANS_DIR="$ROOT/.claude/plans"
 [ -d "$PLANS_DIR" ] || exit 0
 
-ACTIVE_PLAN=$(grep -Fl "**Status:** In Progress" "$PLANS_DIR"/*.md 2>/dev/null | xargs -r ls -t | head -n 1)
+# plans_with_status STATUS: plan files whose header status is exactly STATUS.
+plans_with_status() {
+  local want="$1" f
+  for f in "$PLANS_DIR"/*.md; do
+    [ -f "$f" ] || continue
+    [ "$(plan_status "$f")" = "$want" ] && echo "$f"
+  done
+}
+
+ACTIVE_PLAN=$(plans_with_status "In Progress" | xargs -r ls -t | head -n 1)
 
 if [ -n "$ACTIVE_PLAN" ]; then
-  cat <<EOF
-{
-  "hookSpecificOutput": {
-    "hookEventName": "PostToolUse",
-    "additionalContext": "Active plan: $ACTIVE_PLAN. If this edit completes a TODO item, check it off there before continuing."
-  }
-}
-EOF
+  json_context "Active plan: ${ACTIVE_PLAN#"$ROOT"/}. If this edit completes a TODO item, check it off there before continuing."
   exit 0
 fi
 
-mapfile -t APPROVED < <(grep -Fl "**Status:** Approved" "$PLANS_DIR"/*.md 2>/dev/null | sort)
+mapfile -t APPROVED < <(plans_with_status "Approved" | sort)
 [ "${#APPROVED[@]}" -gt 0 ] || exit 0
 
 # Extract the edited file's path from tool_input specifically (not a raw
@@ -64,7 +103,7 @@ esac
 
 SESSION_ID=$(echo "$INPUT" | grep -o '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')
 SET_KEY=$(printf '%s\n' "${APPROVED[@]}" | md5sum | cut -d' ' -f1)
-MARKER_DIR=".claude/.reminders"
+MARKER_DIR="$ROOT/.claude/.reminders"
 MARKER_FILE="$MARKER_DIR/${SESSION_ID:-nosession}-${SET_KEY}"
 mkdir -p "$MARKER_DIR"
 if [ -f "$MARKER_FILE" ]; then
@@ -75,14 +114,7 @@ touch "$MARKER_FILE"
 LIST=""
 for plan in "${APPROVED[@]}"; do
   TITLE=$(head -n 1 "$plan" | sed -E 's/^# Plan: //')
-  LIST="${LIST}${plan} (\\\"${TITLE}\\\"); "
+  LIST="${LIST}${plan#"$ROOT"/} (\"${TITLE}\"); "
 done
 
-cat <<EOF
-{
-  "hookSpecificOutput": {
-    "hookEventName": "PostToolUse",
-    "additionalContext": "This edit is outside the plans/memory directories, and these plans are Approved but not yet In Progress: ${LIST}If this edit is implementation work for one of them, ask the user whether to mark that specific plan In Progress -- don't update its Status line without confirming."
-  }
-}
-EOF
+json_context "This edit is outside the plans/memory directories, and these plans are Approved but not yet In Progress: ${LIST}If this edit is implementation work for one of them, set that plan's Status to In Progress now (plan-writer step 8); if it is not, ignore this reminder."
