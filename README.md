@@ -423,8 +423,20 @@ to the day of the change:
   project.
 - **PATCH** for wording only.
 
-With each release, add an entry to `CHANGELOG.md`: what changed, and what
-an existing project has to do.
+To cut a release:
+
+1. Drop the `-dev` suffix from the AGENTS.md version and set the date.
+2. Add an entry to `CHANGELOG.md`: what changed, and what an existing
+   project has to do.
+3. Apply the template files to `main` and commit.
+4. Apply the same release to `dev`. Projects on the `dev` channel only
+   compare against `dev`, so without this step they are never told the
+   release is out.
+5. Tag the release commit on `main` with an annotated tag named after the
+   version, and push the tag (`git tag -a v2.0.0 -m "CAMP v2.0.0"`, then
+   `git push origin v2.0.0`). A tag marks exactly which commit was the
+   release, and GitHub lists it under Releases. Do not move a tag once it
+   is pushed: a later fix gets a new version.
 
 A development clone of the template carries a `-dev` suffix (for example
 `v2.0.0-dev`) between releases, so a project synced from it is not
